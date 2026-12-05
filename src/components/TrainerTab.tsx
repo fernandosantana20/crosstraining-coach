@@ -1,0 +1,655 @@
+import React, { useMemo, useState } from 'react';
+import {
+  UserPlus,
+  Play,
+  Dumbbell,
+  Search,
+  Check,
+  X,
+  SlidersHorizontal,
+  Eye,
+  Trash2,
+  Users,
+  Sparkles,
+  QrCode,
+} from 'lucide-react';
+import {
+  Exercise,
+  MuscleGroup,
+  Student,
+  WorkoutDay,
+  WorkoutExerciseTarget,
+  WorkoutPlan,
+} from '../types';
+import { MUSCLE_GROUPS } from '../data/exercises';
+
+interface TrainerTabProps {
+  students: Student[];
+  activeStudent: Student;
+  exercises: Exercise[];
+  plans: WorkoutPlan[];
+  onSelectStudent: (id: string) => void;
+  onAddStudent: (
+    s: Omit<
+      Student,
+      'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
+    >
+  ) => void;
+  onDeleteStudent: (id: string) => void;
+  onShareStudent: (student: Student) => void;
+  onUpdateWorkoutTitle: (studentId: string, title: string) => void;
+  onUpdateStudentGender: (studentId: string, gender: Student['gender']) => void;
+  onToggleExercise: (studentId: string, exercise: Exercise) => void;
+  onUpdateExerciseTarget: (
+    studentId: string,
+    exerciseId: string,
+    patch: Partial<WorkoutExerciseTarget>
+  ) => void;
+  onApplyPresetToStudent: (
+    studentId: string,
+    title: string,
+    targets: WorkoutExerciseTarget[]
+  ) => void;
+  onStartStudentWorkout: (student: Student, day: WorkoutDay) => void;
+  onInspectExercise: (ex: Exercise) => void;
+}
+
+export const TrainerTab: React.FC<TrainerTabProps> = ({
+  students,
+  activeStudent,
+  exercises,
+  plans,
+  onSelectStudent,
+  onAddStudent,
+  onDeleteStudent,
+  onShareStudent,
+  onUpdateWorkoutTitle,
+  onUpdateStudentGender,
+  onToggleExercise,
+  onUpdateExerciseTarget,
+  onApplyPresetToStudent,
+  onStartStudentWorkout,
+  onInspectExercise,
+}) => {
+  const [showNewStudent, setShowNewStudent] = useState(false);
+  const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [search, setSearch] = useState('');
+  const [muscleFilter, setMuscleFilter] = useState<'Todos' | MuscleGroup>('Todos');
+
+  // New student form state
+  const [newName, setNewName] = useState('');
+  const [newGender, setNewGender] = useState<Student['gender']>('male');
+  const [newGoal, setNewGoal] = useState<Student['goal']>('Hipertrofia');
+  const [newLevel, setNewLevel] = useState<Student['level']>('Iniciante');
+  const [newWeight, setNewWeight] = useState('72');
+  const [newNotes, setNewNotes] = useState('');
+
+  const exerciseMap = useMemo(
+    () => new Map(exercises.map((e) => [e.id, e])),
+    [exercises]
+  );
+
+  const enabledIds = useMemo(
+    () => new Set(activeStudent.enabledExercises.map((e) => e.exerciseId)),
+    [activeStudent.enabledExercises]
+  );
+
+  const filteredCatalog = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return exercises.filter((ex) => {
+      if (muscleFilter !== 'Todos' && ex.primaryMuscle !== muscleFilter) return false;
+      if (q) {
+        const hay = `${ex.name} ${ex.equipment} ${ex.primaryMuscle}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [exercises, search, muscleFilter]);
+
+  const handleCreateStudent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    onAddStudent({
+      name: newName.trim(),
+      gender: newGender,
+      goal: newGoal,
+      level: newLevel,
+      bodyWeightKg: Math.max(30, parseFloat(newWeight) || 70),
+      notes: newNotes.trim(),
+    });
+    setNewName('');
+    setNewNotes('');
+    setShowNewStudent(false);
+  };
+
+  const handleStartNow = () => {
+    if (activeStudent.enabledExercises.length === 0) return;
+    const muscles = Array.from(
+      new Set(
+        activeStudent.enabledExercises
+          .map((t) => exerciseMap.get(t.exerciseId)?.primaryMuscle)
+          .filter((m): m is MuscleGroup => Boolean(m))
+      )
+    );
+    const day: WorkoutDay = {
+      id: `student-day-${activeStudent.id}`,
+      label: 'Treino do Dia',
+      title: activeStudent.customWorkoutTitle || `Treino de ${activeStudent.name}`,
+      focusMuscles: muscles,
+      estimatedMinutes: Math.max(20, activeStudent.enabledExercises.length * 8),
+      exercises: activeStudent.enabledExercises,
+    };
+    onStartStudentWorkout(activeStudent, day);
+  };
+
+  return (
+    <div className="space-y-4 pb-24">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
+            <Users className="w-5 h-5 text-orange-500" />
+            Painel do Treinador
+          </h1>
+          <p className="text-xs text-neutral-400">
+            Escolha quem vai treinar agora e habilite os exercícios
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowNewStudent(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-extrabold transition-all active:scale-95"
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+          Aluno
+        </button>
+      </div>
+
+      {/* Student Selector Strip ("Quem vai treinar agora?") */}
+      <div className="space-y-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+          Quem vai treinar agora?
+        </span>
+        <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+          {students.map((st) => {
+            const isActive = st.id === activeStudent.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => onSelectStudent(st.id)}
+                className={`shrink-0 w-40 text-left p-3 rounded-2xl border transition-all active:scale-[0.98] ${
+                  isActive
+                    ? 'bg-orange-500 text-black border-orange-400 shadow-lg shadow-orange-500/20'
+                    : 'bg-neutral-950 text-white border-neutral-800 hover:border-orange-500/50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
+                      isActive ? 'bg-black text-orange-500' : 'bg-neutral-900 text-orange-500 border border-neutral-800'
+                    }`}
+                  >
+                    {st.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-black/15 text-black'
+                        : 'bg-neutral-900 text-neutral-400'
+                    }`}
+                  >
+                    {st.enabledExercises.length} exerc.
+                  </span>
+                </div>
+                <p className="text-sm font-black truncate mt-2">{st.name}</p>
+                <p
+                  className={`text-[11px] font-medium truncate ${
+                    isActive ? 'text-black/75' : 'text-neutral-400'
+                  }`}
+                >
+                  {st.goal} • {st.level}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selected Student Command Card */}
+      <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-orange-500/15 text-orange-400 border border-orange-500/30">
+                Selecionado
+              </span>
+              <span className="text-[11px] text-neutral-400">
+                {activeStudent.level} • {activeStudent.bodyWeightKg} kg
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateStudentGender(
+                    activeStudent.id,
+                    activeStudent.gender === 'male' ? 'female' : 'male'
+                  )
+                }
+                className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-neutral-900 border border-neutral-800 text-white hover:border-orange-500 transition-colors"
+                title="Alternar modelo anatômico do aluno"
+              >
+                {activeStudent.gender === 'male' ? 'Masc.' : 'Fem.'}
+              </button>
+            </div>
+            <h2 className="text-lg font-black text-white mt-1">{activeStudent.name}</h2>
+          </div>
+          {students.length > 1 && (
+            <button
+              type="button"
+              onClick={() => onDeleteStudent(activeStudent.id)}
+              className="p-2 rounded-xl bg-neutral-900 text-neutral-500 hover:text-orange-500 transition-colors"
+              title="Remover aluno"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {activeStudent.notes && (
+          <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-300">
+            <span className="font-bold text-orange-400">Obs. do Aluno: </span>
+            {activeStudent.notes}
+          </div>
+        )}
+
+        {/* Editable Workout Title for this student */}
+        <div>
+          <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+            Nome do Treino Habilitado
+          </label>
+          <input
+            type="text"
+            value={activeStudent.customWorkoutTitle}
+            onChange={(e) => onUpdateWorkoutTitle(activeStudent.id, e.target.value)}
+            className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-orange-500"
+          />
+        </div>
+
+        {/* Big Launch + QR Code Share Actions */}
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={activeStudent.enabledExercises.length === 0}
+            onClick={handleStartNow}
+            className="w-full py-3.5 rounded-2xl bg-orange-500 disabled:opacity-40 hover:bg-orange-400 active:scale-[0.99] text-black font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/20 transition-all"
+          >
+            <Play className="w-4 h-4 fill-black" />
+            INICIAR TREINO DE {activeStudent.name.split(' ')[0].toUpperCase()}
+          </button>
+          <button
+            type="button"
+            disabled={activeStudent.enabledExercises.length === 0}
+            onClick={() => onShareStudent(activeStudent)}
+            className="w-full py-2.5 rounded-2xl bg-white disabled:opacity-40 hover:bg-neutral-200 text-black font-black text-xs flex items-center justify-center gap-2 transition-all"
+          >
+            <QrCode className="w-4 h-4" />
+            Enviar para Celular do Aluno (QR Code / WhatsApp)
+          </button>
+        </div>
+      </div>
+
+      {/* Enabled Exercises List with per-student Sets / Reps / Weight controls */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+            Exercícios Habilitados ({activeStudent.enabledExercises.length})
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowExercisePicker((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-black hover:bg-neutral-200 text-xs font-extrabold transition-colors"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            {showExercisePicker ? 'Fechar Lista' : 'Habilitar Exercícios'}
+          </button>
+        </div>
+
+        {/* Quick Preset Templates for this student */}
+        {activeStudent.enabledExercises.length === 0 && (
+          <div className="p-4 rounded-2xl bg-neutral-950 border border-dashed border-neutral-800 text-center space-y-3">
+            <p className="text-xs text-neutral-400">
+              Nenhum exercício habilitado ainda para <strong className="text-white">{activeStudent.name}</strong>.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {plans.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() =>
+                    onApplyPresetToStudent(
+                      activeStudent.id,
+                      p.days[0].title,
+                      p.days[0].exercises
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-neutral-900 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[11px] font-bold text-neutral-200 transition-colors"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Usar {p.days[0].label}: {p.name.split('—')[0].trim()}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Enabled Exercises Cards */}
+        <div className="space-y-2">
+          {activeStudent.enabledExercises.map((item, idx) => {
+            const ex = exerciseMap.get(item.exerciseId);
+            if (!ex) return null;
+            return (
+              <div
+                key={item.exerciseId}
+                className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">
+                      {idx + 1}. {ex.name}
+                    </p>
+                    <p className="text-[11px] text-orange-400 font-medium truncate flex items-center gap-1 mt-0.5">
+                      <Dumbbell className="w-3 h-3 shrink-0" />
+                      {ex.equipment}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onInspectExercise(ex)}
+                      className="p-1.5 rounded-lg bg-neutral-900 text-neutral-300 hover:text-white"
+                      title="Ver demonstração"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleExercise(activeStudent.id, ex)}
+                      className="p-1.5 rounded-lg bg-neutral-900 text-neutral-400 hover:text-orange-500"
+                      title="Desabilitar exercício"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Inline Trainer Prescription Controls */}
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-900">
+                  <div>
+                    <label className="text-[10px] text-neutral-500 block">Séries</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={item.sets}
+                      onChange={(e) =>
+                        onUpdateExerciseTarget(activeStudent.id, item.exerciseId, {
+                          sets: Math.max(1, parseInt(e.target.value, 10) || 1),
+                        })
+                      }
+                      className="mt-0.5 w-full px-2 py-1 rounded-lg bg-black border border-neutral-800 text-xs font-bold text-white text-center focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-neutral-500 block">Reps</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={item.reps}
+                      onChange={(e) =>
+                        onUpdateExerciseTarget(activeStudent.id, item.exerciseId, {
+                          reps: Math.max(1, parseInt(e.target.value, 10) || 1),
+                        })
+                      }
+                      className="mt-0.5 w-full px-2 py-1 rounded-lg bg-black border border-neutral-800 text-xs font-bold text-white text-center focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-neutral-500 block">Carga (kg)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={item.targetWeightKg}
+                      onChange={(e) =>
+                        onUpdateExerciseTarget(activeStudent.id, item.exerciseId, {
+                          targetWeightKg: Math.max(0, parseFloat(e.target.value) || 0),
+                        })
+                      }
+                      className="mt-0.5 w-full px-2 py-1 rounded-lg bg-black border border-neutral-800 text-xs font-bold text-orange-400 text-center focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Expandable Exercise Enabler Drawer */}
+      {showExercisePicker && (
+        <div className="p-3.5 rounded-3xl bg-neutral-950 border border-orange-500/40 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-black uppercase tracking-wider text-orange-400">
+              Habilitar / Desabilitar para {activeStudent.name.split(' ')[0]}
+            </h4>
+            <button
+              type="button"
+              onClick={() => setShowExercisePicker(false)}
+              className="text-xs font-bold text-neutral-400 hover:text-white"
+            >
+              Concluir
+            </button>
+          </div>
+
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar exercício ou aparelho..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setMuscleFilter('Todos')}
+              className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                muscleFilter === 'Todos'
+                  ? 'bg-orange-500 text-black border-orange-500'
+                  : 'bg-black text-neutral-400 border-neutral-800'
+              }`}
+            >
+              Todos
+            </button>
+            {MUSCLE_GROUPS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMuscleFilter(m.id)}
+                className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                  muscleFilter === m.id
+                    ? 'bg-orange-500 text-black border-orange-500'
+                    : 'bg-black text-neutral-400 border-neutral-800'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+            {filteredCatalog.map((ex) => {
+              const enabled = enabledIds.has(ex.id);
+              return (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => onToggleExercise(activeStudent.id, ex)}
+                  className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between transition-all ${
+                    enabled
+                      ? 'bg-orange-500/15 border-orange-500 text-white'
+                      : 'bg-black border-neutral-800 text-neutral-300 hover:border-neutral-700'
+                  }`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="text-xs font-bold truncate">{ex.name}</p>
+                    <p className="text-[10px] text-neutral-400 truncate">
+                      {ex.primaryMuscle} • {ex.equipment}
+                    </p>
+                  </div>
+                  <div
+                    className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                      enabled ? 'bg-orange-500 justify-end' : 'bg-neutral-800 justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shadow">
+                      {enabled && <Check className="w-3 h-3 text-black stroke-[3]" />}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* New Student Modal */}
+      {showNewStudent && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm">
+          <form
+            onSubmit={handleCreateStudent}
+            className="w-full max-w-md bg-neutral-950 border border-neutral-800 rounded-t-3xl sm:rounded-3xl overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-neutral-800 bg-black">
+              <h3 className="text-sm font-black text-white">Cadastrar Novo Aluno</h3>
+              <button
+                type="button"
+                onClick={() => setShowNewStudent(false)}
+                className="p-1.5 rounded-full bg-neutral-900 text-neutral-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3">
+              <div>
+                <label className="text-xs font-bold text-neutral-300">Nome do Aluno</label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Ex: João Pedro"
+                  className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-neutral-300">Modelo Anatômico</label>
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewGender('male')}
+                    className={`py-2 rounded-xl text-xs font-black border transition-colors ${
+                      newGender === 'male'
+                        ? 'bg-orange-500 text-black border-orange-500'
+                        : 'bg-black text-neutral-400 border-neutral-800'
+                    }`}
+                  >
+                    Masculino
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewGender('female')}
+                    className={`py-2 rounded-xl text-xs font-black border transition-colors ${
+                      newGender === 'female'
+                        ? 'bg-orange-500 text-black border-orange-500'
+                        : 'bg-black text-neutral-400 border-neutral-800'
+                    }`}
+                  >
+                    Feminino
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-neutral-300">Objetivo</label>
+                  <select
+                    value={newGoal}
+                    onChange={(e) => setNewGoal(e.target.value as Student['goal'])}
+                    className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white"
+                  >
+                    <option value="Hipertrofia">Hipertrofia</option>
+                    <option value="Definição">Definição</option>
+                    <option value="Força">Força</option>
+                    <option value="Emagrecimento">Emagrecimento</option>
+                    <option value="Condicionamento">Condicionamento</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-300">Nível</label>
+                  <select
+                    value={newLevel}
+                    onChange={(e) => setNewLevel(e.target.value as Student['level'])}
+                    className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white"
+                  >
+                    <option value="Iniciante">Iniciante</option>
+                    <option value="Intermediário">Intermediário</option>
+                    <option value="Avançado">Avançado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-neutral-300">Peso Corporal (kg)</label>
+                <input
+                  type="number"
+                  value={newWeight}
+                  onChange={(e) => setNewWeight(e.target.value)}
+                  className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-neutral-300">
+                  Observações / Restrições (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  placeholder="Ex: Dor no ombro direito, focar em máquinas guiadas..."
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-neutral-800 bg-black">
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-orange-500 hover:bg-orange-400 text-black font-black text-sm"
+              >
+                Cadastrar e Selecionar Aluno
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

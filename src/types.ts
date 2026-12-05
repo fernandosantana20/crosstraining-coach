@@ -1,0 +1,174 @@
+export type MuscleGroup =
+  | 'Peito'
+  | 'Costas'
+  | 'Ombros'
+  | 'Bíceps'
+  | 'Tríceps'
+  | 'Antebraço'
+  | 'Abdômen'
+  | 'Pernas'
+  | 'Glúteos'
+  | 'Panturrilhas'
+  | 'Cardio';
+
+export type EquipmentCategory =
+  | 'Máquina'
+  | 'Polia / Cabo'
+  | 'Halteres'
+  | 'Barra'
+  | 'Peso Corporal'
+  | 'Cardio';
+
+export type AnimationType =
+  | 'bench_press'
+  | 'incline_press'
+  | 'fly_machine'
+  | 'cable_crossover'
+  | 'pushup'
+  | 'lat_pulldown'
+  | 'seated_row'
+  | 'barbell_row'
+  | 'pullup'
+  | 'shoulder_press'
+  | 'lateral_raise'
+  | 'front_raise'
+  | 'bicep_curl'
+  | 'hammer_curl'
+  | 'preacher_curl'
+  | 'tricep_pushdown'
+  | 'tricep_overhead'
+  | 'tricep_dip'
+  | 'wrist_curl'
+  | 'crunch'
+  | 'plank'
+  | 'leg_raise'
+  | 'squat'
+  | 'leg_press'
+  | 'leg_extension'
+  | 'leg_curl'
+  | 'lunge'
+  | 'hip_thrust'
+  | 'glute_kickback'
+  | 'abductor_machine'
+  | 'calf_raise'
+  | 'cardio_bike'
+  | 'cardio_run';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  englishName: string;
+  primaryMuscle: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
+  equipment: string;
+  equipmentCategory: EquipmentCategory;
+  machineSetup: string;
+  difficulty: 'Iniciante' | 'Intermediário' | 'Avançado';
+  steps: string[];
+  tips: string[];
+  breathing: string;
+  animationType: AnimationType;
+  defaultSets: number;
+  defaultReps: number;
+  defaultRestSeconds: number;
+  defaultWeightKg: number;
+  isCustom?: boolean;
+  /** Optional real gym machine photo or video attached by trainer */
+  customMediaUrl?: string;
+  customMediaType?: 'image' | 'video';
+}
+
+export interface WorkoutExerciseTarget {
+  exerciseId: string;
+  sets: number;
+  reps: number;
+  restSeconds: number;
+  targetWeightKg: number;
+}
+
+export interface WorkoutDay {
+  id: string;
+  label: string;
+  title: string;
+  focusMuscles: MuscleGroup[];
+  estimatedMinutes: number;
+  exercises: WorkoutExerciseTarget[];
+}
+
+export interface WorkoutPlan {
+  id: string;
+  name: string;
+  subtitle: string;
+  level: 'Iniciante' | 'Intermediário' | 'Avançado';
+  goal: 'Hipertrofia' | 'Força' | 'Definição' | 'Condicionamento';
+  daysPerWeek: number;
+  description: string;
+  accentColor: string;
+  days: WorkoutDay[];
+  isCustom?: boolean;
+}
+
+export interface LoggedSet {
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+  completed: boolean;
+  estimated1RM: number;
+}
+
+export interface LoggedExercise {
+  exerciseId: string;
+  sets: LoggedSet[];
+  note?: string;
+}
+
+export interface WorkoutSession {
+  id: string;
+  studentId: string;
+  dateISO: string;
+  planName: string;
+  dayTitle: string;
+  durationSeconds: number;
+  totalVolumeKg: number;
+  exercises: LoggedExercise[];
+}
+
+export interface WeightEntry {
+  dateISO: string;
+  weightKg: number;
+}
+
+export interface InjuryRecord {
+  id: string;
+  muscle: MuscleGroup;
+  note: string;
+  dateISO: string;
+  active: boolean;
+}
+
+export type AnatomyGender = 'male' | 'female';
+
+export interface Student {
+  id: string;
+  name: string;
+  gender: AnatomyGender;
+  goal: 'Hipertrofia' | 'Força' | 'Emagrecimento' | 'Condicionamento' | 'Definição';
+  level: 'Iniciante' | 'Intermediário' | 'Avançado';
+  notes: string;
+  bodyWeightKg: number;
+  weightHistory: WeightEntry[];
+  injuries: InjuryRecord[];
+  enabledExercises: WorkoutExerciseTarget[];
+  customWorkoutTitle: string;
+}
+
+export interface UserProfile {
+  name: string;
+  gymName: string;
+  goal: 'Hipertrofia' | 'Força' | 'Emagrecimento' | 'Condicionamento';
+  bodyWeightKg: number;
+  weeklyGoalDays: number;
+}
+
+export type AppRole = 'trainer' | 'student';
+export type AppTab = 'trainer' | 'exercises' | 'workouts' | 'progress' | 'profile';
