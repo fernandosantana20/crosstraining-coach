@@ -200,6 +200,7 @@ const DEFAULT_THEME: AppThemeConfig = {
 
 interface PersistedState {
   role: AppRole;
+  devPin: string;
   trainers: TrainerAccount[];
   activeTrainerId: string;
   students: Student[];
@@ -225,7 +226,8 @@ const DEFAULT_PROFILE: UserProfile = {
 
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
   let base: PersistedState = {
-    role: 'trainer',
+    role: 'owner',
+    devPin: '2026',
     trainers: DEFAULT_TRAINERS,
     activeTrainerId: DEFAULT_TRAINERS[0].id,
     students: INITIAL_STUDENTS,
@@ -263,6 +265,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
       base = {
         ...base,
         ...parsed,
+        devPin: parsed.devPin || '2026',
         trainers: parsed.trainers?.length ? parsed.trainers : DEFAULT_TRAINERS,
         activeTrainerId: parsed.activeTrainerId || (parsed.trainers?.[0]?.id ?? DEFAULT_TRAINERS[0].id),
         theme: { ...DEFAULT_THEME, ...(parsed.theme || {}), customAnatomy: { ...(parsed.theme?.customAnatomy || {}) } },
@@ -496,6 +499,13 @@ export function useAppStore() {
 
   const setRole = useCallback((role: AppRole) => {
     setState((prev) => ({ ...prev, role }));
+  }, []);
+
+  const updateDevPin = useCallback((pin: string) => {
+    const clean = pin.trim();
+    if (clean.length >= 4) {
+      setState((prev) => ({ ...prev, devPin: clean }));
+    }
   }, []);
 
   const setActiveStudentId = useCallback((studentId: string) => {
@@ -1032,6 +1042,7 @@ export function useAppStore() {
     importBanner,
     dismissImportBanner,
     setRole,
+    updateDevPin,
     setActiveTrainerId,
     addTrainer,
     updateTrainer,

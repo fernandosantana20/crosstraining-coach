@@ -12,6 +12,7 @@ import {
   Layout,
   Type,
   Image as ImageIcon,
+  Lock,
 } from 'lucide-react';
 import {
   AppThemeConfig,
@@ -27,7 +28,10 @@ interface DeveloperTabProps {
   students: Student[];
   activeStudent: Student;
   gymName: string;
+  devPin: string;
   theme: AppThemeConfig;
+  onUpdateDevPin: (pin: string) => void;
+  onLockDevMode: () => void;
   onSelectTrainer: (id: string) => void;
   onAddTrainer: (t: Omit<TrainerAccount, 'id'>) => void;
   onUpdateTrainer: (id: string, patch: Partial<TrainerAccount>) => void;
@@ -71,7 +75,10 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   students,
   activeStudent,
   gymName,
+  devPin,
   theme,
+  onUpdateDevPin,
+  onLockDevMode,
   onSelectTrainer,
   onAddTrainer,
   onUpdateTrainer,
@@ -86,6 +93,8 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onResetTheme,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
+  const [newPin, setNewPin] = useState(devPin);
+  const [pinSaved, setPinSaved] = useState(false);
 
   // Create user state (Trainer or Student)
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
@@ -137,16 +146,52 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   return (
     <div className="space-y-4 pb-24">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
             <Code2 className="w-5 h-5 text-orange-500" />
             Modo Desenvolvedor
           </h1>
           <p className="text-xs text-neutral-400">
-            Controle total de usuários, visual, logo e modelos anatômicos
+            Acesso exclusivo • Oculto para alunos, treinadores e proprietário
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onLockDevMode}
+          className="shrink-0 px-3 py-1.5 rounded-xl bg-white text-black hover:bg-neutral-200 text-[11px] font-black flex items-center gap-1"
+          title="Ocultar Modo Desenvolvedor"
+        >
+          <Lock className="w-3 h-3" />
+          Trancar
+        </button>
+      </div>
+
+      {/* Dev PIN Quick Config */}
+      <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+          <span className="text-[11px] font-bold text-neutral-300 shrink-0">PIN Dev:</span>
+          <input
+            type="text"
+            value={newPin}
+            onChange={(e) => setNewPin(e.target.value)}
+            className="w-20 px-2 py-1 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white text-center focus:outline-none focus:border-orange-500"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (newPin.trim().length >= 4) {
+              onUpdateDevPin(newPin.trim());
+              setPinSaved(true);
+              setTimeout(() => setPinSaved(false), 1800);
+            }
+          }}
+          className="px-2.5 py-1 rounded-lg bg-orange-500 text-black text-[10px] font-black shrink-0"
+        >
+          {pinSaved ? 'PIN Salvo!' : 'Atualizar PIN'}
+        </button>
       </div>
 
       {/* Sub-Navigation */}

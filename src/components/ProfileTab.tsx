@@ -7,13 +7,16 @@ import {
   CheckCircle2,
   Shield,
   Camera,
-  Code2,
+  Lock,
+  Building2,
+  X,
 } from 'lucide-react';
 import { AppRole, Student, TrainerAccount, UserProfile } from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
 
 interface ProfileTabProps {
   role: AppRole;
+  devPin: string;
   profile: UserProfile;
   activeTrainer: TrainerAccount;
   activeStudent: Student;
@@ -29,6 +32,7 @@ interface ProfileTabProps {
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
   role,
+  devPin,
   profile,
   activeTrainer,
   activeStudent,
@@ -44,10 +48,41 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [savedNotice, setSavedNotice] = useState(false);
   const [editingTarget, setEditingTarget] = useState<'trainer' | 'student' | null>(null);
 
+  // Hidden developer PIN unlock (tap footer version 3x)
+  const [tapCount, setTapCount] = useState(0);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2000);
+  };
+
+  const handleSecretTap = () => {
+    if (role === 'developer') return;
+    const next = tapCount + 1;
+    if (next >= 3) {
+      setTapCount(0);
+      setPinInput('');
+      setPinError(false);
+      setShowPinModal(true);
+    } else {
+      setTapCount(next);
+    }
+  };
+
+  const handleVerifyPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim() === devPin) {
+      setShowPinModal(false);
+      setPinInput('');
+      setPinError(false);
+      onSetRole('developer');
+    } else {
+      setPinError(true);
+    }
   };
 
   return (
@@ -55,26 +90,59 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       <div>
         <h1 className="text-xl font-black text-white tracking-tight">Configurações & Perfil</h1>
         <p className="text-xs text-neutral-400">
-          Fotos com Mini Editor de Imagem e alternância de modos
+          Fotos com Mini Editor de Imagem e seleção de perfil de acesso
         </p>
       </div>
 
-      {/* 3-Mode Role Switcher Card: Treinador | Aluno | Desenvolvedor */}
+      {/* Public 3-Role Switcher: Proprietário | Treinador | Aluno (Dev is strictly hidden!) */}
       <div className="p-4 rounded-3xl bg-neutral-950 border border-orange-500/40 space-y-3">
-        <div className="flex items-center gap-2">
-          <Shield className="w-4 h-4 text-orange-500" />
-          <h2 className="text-xs font-black uppercase tracking-wider text-orange-400">
-            Modo de Uso do Aplicativo
-          </h2>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-orange-500" />
+            <h2 className="text-xs font-black uppercase tracking-wider text-orange-400">
+              Perfil de Acesso
+            </h2>
+          </div>
+          {role === 'developer' && (
+            <button
+              type="button"
+              onClick={() => onSetRole('owner')}
+              className="px-2.5 py-1 rounded-lg bg-white text-black text-[10px] font-black"
+            >
+              Sair do Modo Dev
+            </button>
+          )}
         </div>
+
         <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => onSetRole('owner')}
+            className={`p-2.5 rounded-2xl border text-left transition-all ${
+              role === 'owner'
+                ? 'bg-orange-500 text-black border-orange-400'
+                : 'bg-black text-white border-neutral-800 hover:border-orange-500/50'
+            }`}
+          >
+            <p className="text-xs font-black flex items-center gap-1">
+              <Building2 className="w-3.5 h-3.5 shrink-0" /> Dono
+            </p>
+            <p
+              className={`text-[10px] mt-0.5 leading-tight ${
+                role === 'owner' ? 'text-black/75' : 'text-neutral-400'
+              }`}
+            >
+              Criar treinadores e alunos
+            </p>
+          </button>
+
           <button
             type="button"
             onClick={() => onSetRole('trainer')}
             className={`p-2.5 rounded-2xl border text-left transition-all ${
               role === 'trainer'
                 ? 'bg-orange-500 text-black border-orange-400'
-                : 'bg-black text-white border-neutral-800'
+                : 'bg-black text-white border-neutral-800 hover:border-orange-500/50'
             }`}
           >
             <p className="text-xs font-black">Treinador</p>
@@ -83,7 +151,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 role === 'trainer' ? 'text-black/75' : 'text-neutral-400'
               }`}
             >
-              Gerir alunos e treinos
+              Criar alunos e treinos
             </p>
           </button>
 
@@ -93,7 +161,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             className={`p-2.5 rounded-2xl border text-left transition-all ${
               role === 'student'
                 ? 'bg-orange-500 text-black border-orange-400'
-                : 'bg-black text-white border-neutral-800'
+                : 'bg-black text-white border-neutral-800 hover:border-orange-500/50'
             }`}
           >
             <p className="text-xs font-black">Aluno</p>
@@ -105,33 +173,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               Executar treino ativo
             </p>
           </button>
-
-          <button
-            type="button"
-            onClick={() => onSetRole('developer')}
-            className={`p-2.5 rounded-2xl border text-left transition-all ${
-              role === 'developer'
-                ? 'bg-orange-500 text-black border-orange-400'
-                : 'bg-black text-white border-neutral-800 hover:border-orange-500/50'
-            }`}
-          >
-            <p className="text-xs font-black flex items-center gap-1">
-              <Code2 className="w-3.5 h-3.5" /> Dev
-            </p>
-            <p
-              className={`text-[10px] mt-0.5 leading-tight ${
-                role === 'developer' ? 'text-black/75' : 'text-neutral-400'
-              }`}
-            >
-              Cores, fonte, logo, 3D
-            </p>
-          </button>
         </div>
       </div>
 
       {/* Trainer & Student Profile Photos with Mini Image Editor */}
       <div className="grid grid-cols-2 gap-3">
-        {/* Trainer Profile Photo Card */}
         <div className="p-3.5 rounded-3xl bg-neutral-950 border border-neutral-800 flex flex-col items-center text-center gap-2">
           <span className="text-[10px] font-black uppercase tracking-wider text-orange-400">
             Foto do Treinador
@@ -167,7 +213,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </button>
         </div>
 
-        {/* Active Student Profile Photo Card */}
         <div className="p-3.5 rounded-3xl bg-neutral-950 border border-neutral-800 flex flex-col items-center text-center gap-2">
           <span className="text-[10px] font-black uppercase tracking-wider text-white">
             Foto do Aluno
@@ -285,12 +330,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         Restaurar Dados de Demonstração
       </button>
 
-      <div className="text-center pt-2 flex items-center justify-center gap-1.5 text-[11px] text-neutral-600">
+      {/* Discreet Version Footer — Secret 3-tap unlock for Developer ONLY */}
+      <button
+        type="button"
+        onClick={handleSecretTap}
+        className="w-full text-center pt-2 flex items-center justify-center gap-1.5 text-[11px] text-neutral-600 select-none"
+      >
         <Dumbbell className="w-3.5 h-3.5 text-orange-500" />
-        CrossTraining Coach • Studio Edition
-      </div>
+        CrossTraining Coach • v1.0
+      </button>
 
-      {/* Mini Image Editor Modal inside Profile */}
+      {/* Mini Image Editor Modal */}
       {editingTarget && (
         <ImageEditorModal
           title={
@@ -309,6 +359,58 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           }}
           onClose={() => setEditingTarget(null)}
         />
+      )}
+
+      {/* Secret Developer PIN Unlock Modal */}
+      {showPinModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleVerifyPin}
+            className="w-full max-w-xs rounded-3xl bg-neutral-950 border border-orange-500/50 p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-orange-500" />
+                <h3 className="text-sm font-black text-white">Acesso Desenvolvedor</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPinModal(false)}
+                className="p-1 rounded-full bg-neutral-900 text-neutral-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-neutral-400">
+              Área exclusiva do desenvolvedor. Digite o PIN para desbloquear o Dev Studio.
+            </p>
+            <div>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoFocus
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value);
+                  setPinError(false);
+                }}
+                placeholder="Digite o PIN"
+                className="w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-center text-base font-mono tracking-widest text-white focus:outline-none focus:border-orange-500"
+              />
+              {pinError && (
+                <p className="text-[11px] text-orange-400 font-bold text-center mt-1.5">
+                  PIN incorreto. Tente novamente.
+                </p>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black"
+            >
+              Desbloquear Dev Studio
+            </button>
+          </form>
+        </div>
       )}
     </div>
   );

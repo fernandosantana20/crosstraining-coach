@@ -198,5 +198,5 @@ export interface UserProfile {
   weeklyGoalDays: number;
 }
 
-export type AppRole = 'trainer' | 'student' | 'developer';
-export type AppTab = 'dev' | 'trainer' | 'exercises' | 'workouts' | 'progress' | 'profile';
+export type AppRole = 'owner' | 'trainer' | 'student' | 'developer';
+export type AppTab = 'dev' | 'owner' | 'trainer' | 'exercises' | 'workouts' | 'progress' | 'profile';

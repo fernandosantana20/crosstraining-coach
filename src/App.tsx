@@ -9,10 +9,12 @@ import {
   X,
   Cloud,
   Code2,
+  Building2,
 } from 'lucide-react';
 import { AppRole, AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
 import { DeveloperTab } from './components/DeveloperTab';
+import { OwnerTab } from './components/OwnerTab';
 import { TrainerTab } from './components/TrainerTab';
 import { ExercisesTab } from './components/ExercisesTab';
 import { WorkoutsTab } from './components/WorkoutsTab';
@@ -28,6 +30,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(
     store.role === 'developer'
       ? 'dev'
+      : store.role === 'owner'
+      ? 'owner'
       : store.role === 'trainer'
       ? 'trainer'
       : 'workouts'
@@ -42,8 +46,9 @@ export default function App() {
     day: WorkoutDay;
   } | null>(null);
 
-  const isTrainerMode = store.role === 'trainer' || store.role === 'developer';
   const isDevMode = store.role === 'developer';
+  const isOwnerMode = store.role === 'owner' || isDevMode;
+  const isTrainerMode = store.role === 'trainer' || isOwnerMode;
 
   const selectedExercise = useMemo(
     () => store.exercises.find((e) => e.id === selectedExerciseId) || null,
@@ -63,13 +68,19 @@ export default function App() {
   const handleSetRole = (nextRole: AppRole) => {
     store.setRole(nextRole);
     if (nextRole === 'developer') setActiveTab('dev');
+    else if (nextRole === 'owner') setActiveTab('owner');
     else if (nextRole === 'trainer') setActiveTab('trainer');
     else setActiveTab('workouts');
   };
 
-  const handleCycleRole = () => {
-    const order: AppRole[] = ['trainer', 'student', 'developer'];
-    const next = order[(order.indexOf(store.role) + 1) % order.length];
+  // Public header role switcher cycles ONLY between Proprietário -> Treinador -> Aluno (Dev stays hidden!)
+  const handleCyclePublicRole = () => {
+    if (store.role === 'developer') {
+      handleSetRole('owner');
+      return;
+    }
+    const publicOrder: AppRole[] = ['owner', 'trainer', 'student'];
+    const next = publicOrder[(publicOrder.indexOf(store.role) + 1) % publicOrder.length];
     handleSetRole(next);
   };
 
@@ -113,12 +124,20 @@ export default function App() {
   }[] = isDevMode
     ? [
         { id: 'dev', label: 'Dev Studio', icon: Code2 },
+        { id: 'owner', label: 'Gestão', icon: Building2 },
+        { id: 'trainer', label: 'Treinador', icon: Users },
+        { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
+        { id: 'profile', label: 'Perfil', icon: User },
+      ]
+    : store.role === 'owner'
+    ? [
+        { id: 'owner', label: 'Gestão', icon: Building2 },
         { id: 'trainer', label: 'Treinador', icon: Users },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
         { id: 'progress', label: 'Evolução', icon: BarChart3 },
         { id: 'profile', label: 'Perfil', icon: User },
       ]
-    : isTrainerMode
+    : store.role === 'trainer'
     ? [
         { id: 'trainer', label: 'Treinador', icon: Users },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
@@ -150,9 +169,11 @@ export default function App() {
   const roleLabel =
     store.role === 'developer'
       ? 'Modo Dev'
+      : store.role === 'owner'
+      ? 'Proprietário'
       : store.role === 'trainer'
-      ? 'Modo Treinador'
-      : 'Modo Aluno';
+      ? 'Treinador'
+      : 'Aluno';
 
   return (
     <div
@@ -192,15 +213,19 @@ export default function App() {
 
             <button
               type="button"
-              onClick={handleCycleRole}
+              onClick={handleCyclePublicRole}
               className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all active:scale-95 shrink-0 ${
                 store.role === 'developer'
                   ? 'bg-white text-black border-white'
-                  : store.role === 'trainer'
+                  : store.role === 'owner' || store.role === 'trainer'
                   ? 'bg-orange-500 text-black border-orange-400'
                   : 'bg-neutral-950 text-white border-neutral-800 hover:border-orange-500'
               }`}
-              title="Toque para alternar: Treinador → Aluno → Modo Dev"
+              title={
+                store.role === 'developer'
+                  ? 'Toque para sair e ocultar o Modo Desenvolvedor'
+                  : 'Toque para alternar: Proprietário → Treinador → Aluno'
+              }
             >
               {roleLabel}
             </button>
@@ -257,7 +282,10 @@ export default function App() {
               students={store.students}
               activeStudent={store.activeStudent}
               gymName={store.profile.gymName}
+              devPin={store.devPin}
               theme={store.theme}
+              onUpdateDevPin={store.updateDevPin}
+              onLockDevMode={() => handleSetRole('owner')}
               onSelectTrainer={store.setActiveTrainerId}
               onAddTrainer={store.addTrainer}
               onUpdateTrainer={store.updateTrainer}
@@ -270,6 +298,28 @@ export default function App() {
               onUpdateTheme={store.updateTheme}
               onUpdateCustomAnatomy={store.updateCustomAnatomy}
               onResetTheme={store.resetTheme}
+            />
+          )}
+
+          {activeTab === 'owner' && isOwnerMode && (
+            <OwnerTab
+              gymName={store.profile.gymName}
+              appLogoUrl={store.theme.appLogoUrl}
+              trainers={store.trainers}
+              activeTrainer={store.activeTrainer}
+              students={store.students}
+              activeStudent={store.activeStudent}
+              totalSessions={store.sessions.length}
+              onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
+              onUpdateLogo={(appLogoUrl) => store.updateTheme({ appLogoUrl })}
+              onSelectTrainer={store.setActiveTrainerId}
+              onAddTrainer={store.addTrainer}
+              onUpdateTrainer={store.updateTrainer}
+              onDeleteTrainer={store.deleteTrainer}
+              onSelectStudent={store.setActiveStudentId}
+              onAddStudent={store.addStudent}
+              onUpdateStudentAvatar={store.updateStudentAvatar}
+              onDeleteStudent={store.deleteStudent}
             />
           )}
 
@@ -359,6 +409,7 @@ export default function App() {
           {activeTab === 'profile' && (
             <ProfileTab
               role={store.role}
+              devPin={store.devPin}
               profile={store.profile}
               activeTrainer={store.activeTrainer}
               activeStudent={store.activeStudent}
