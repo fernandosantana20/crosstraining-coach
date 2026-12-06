@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Building2,
   UserPlus,
@@ -9,11 +9,33 @@ import {
   Activity,
   KeyRound,
   Pencil,
+  CreditCard,
+  Check,
+  Calendar,
+  Wallet,
 } from 'lucide-react';
-import { Student, TrainerAccount } from '../types';
+import {
+  BillingCycle,
+  MembershipPlan,
+  MembershipStatus,
+  PaymentMethod,
+  Student,
+  TrainerAccount,
+} from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
+import {
+  MembershipModal,
+  getStatusBadgeClasses,
+  getStatusLabel,
+} from './MembershipModal';
+import {
+  formatBRL,
+  formatDateBR,
+  getMonthlyEquivalentBRL,
+  getPlanById,
+} from '../utils/billing';
 
 interface OwnerTabProps {
   ownerName: string;
@@ -24,6 +46,7 @@ interface OwnerTabProps {
   students: Student[];
   activeStudent: Student;
   totalSessions: number;
+  membershipPlans: MembershipPlan[];
   onUpdateOwnerName: (name: string) => void;
   onUpdateGymName: (name: string) => void;
   onUpdateLogo: (url: string | undefined) => void;
@@ -35,8 +58,12 @@ interface OwnerTabProps {
   onAddStudent: (
     s: Omit<
       Student,
-      'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
-    >
+      'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries' | 'membership'
+    > & {
+      planId?: BillingCycle;
+      paymentMethod?: PaymentMethod;
+      paidImmediately?: boolean;
+    }
   ) => void;
   onUpdateStudent: (studentId: string, patch: Partial<Student>) => void;
   onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
@@ -44,6 +71,36 @@ interface OwnerTabProps {
   onDeleteStudent: (id: string) => void;
   onResetStudentPassword: (studentId: string, newPass: string, forceChange: boolean) => void;
   onResetTrainerPassword: (trainerId: string, newPass: string, forceChange: boolean) => void;
+  onUpdateMembershipPlan: (
+    planId: BillingCycle,
+    patch: Partial<Pick<MembershipPlan, 'priceBRL' | 'description' | 'active'>>
+  ) => void;
+  onEnrollOrChangeStudentPlan: (
+    studentId: string,
+    params: {
+      planId: BillingCycle;
+      customPriceBRL?: number;
+      paymentMethod?: PaymentMethod;
+      autoRenew?: boolean;
+      paidImmediately?: boolean;
+      startDateISO?: string;
+    }
+  ) => void;
+  onMarkChargePaid: (
+    studentId: string,
+    chargeId: string,
+    paymentMethod?: PaymentMethod
+  ) => void;
+  onGenerateNextStudentCharge: (studentId: string) => void;
+  onUpdateStudentMembershipSettings: (
+    studentId: string,
+    patch: {
+      autoRenew?: boolean;
+      paymentMethod?: PaymentMethod;
+      status?: MembershipStatus;
+      priceBRL?: number;
+    }
+  ) => void;
 }
 
 export const OwnerTab: React.FC<OwnerTabProps> = ({
@@ -55,6 +112,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   students,
   activeStudent,
   totalSessions,
+  membershipPlans,
   onUpdateOwnerName,
   onUpdateGymName,
   onUpdateLogo,
@@ -70,7 +128,13 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onDeleteStudent,
   onResetStudentPassword,
   onResetTrainerPassword,
+  onUpdateMembershipPlan,
+  onEnrollOrChangeStudentPlan,
+  onMarkChargePaid,
+  onGenerateNextStudentCharge,
+  onUpdateStudentMembershipSettings,
 }) => {
+  const [ownerSection, setOwnerSection] = useState<'team' | 'plans'>('team');
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -83,7 +147,40 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   const [level, setLevel] = useState<Student['level']>('Iniciante');
   const [weight, setWeight] = useState('72');
   const [notes, setNotes] = useState('');
+  const [newStudentPlanId, setNewStudentPlanId] = useState<BillingCycle>('mensal');
+  const [newStudentPaidNow, setNewStudentPaidNow] = useState(true);
   const [pendingAvatar, setPendingAvatar] = useState<string | undefined>(undefined);
+  const [editingPlanId, setEditingPlanId] = useState<BillingCycle | null>(null);
+  const [editingPlanPrice, setEditingPlanPrice] = useState('');
+  const [membershipModalStudentId, setMembershipModalStudentId] = useState<string | null>(null);
+
+  const membershipModalStudent = useMemo(
+    () => students.find((s) => s.id === membershipModalStudentId) || null,
+    [students, membershipModalStudentId]
+  );
+
+  const financialStats = useMemo(() => {
+    let paidTotal = 0;
+    let pendingTotal = 0;
+    let mrrEstimate = 0;
+    let activeCount = 0;
+
+    for (const s of students) {
+      const m = s.membership;
+      if (!m) continue;
+      if (m.status === 'ativa' || m.status === 'pendente') {
+        activeCount += 1;
+        mrrEstimate += getMonthlyEquivalentBRL(m.priceBRL, m.planId);
+      }
+      for (const ch of m.charges) {
+        if (ch.status === 'pago') paidTotal += ch.amountBRL;
+        if (ch.status === 'pendente' || ch.status === 'atrasado') {
+          pendingTotal += ch.amountBRL;
+        }
+      }
+    }
+    return { paidTotal, pendingTotal, mrrEstimate, activeCount };
+  }, [students]);
 
   const [editorConfig, setEditorConfig] = useState<{
     title: string;
@@ -136,6 +233,8 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
         bodyWeightKg: Math.max(30, parseFloat(weight) || 70),
         notes: notes.trim(),
         avatarUrl: pendingAvatar,
+        planId: newStudentPlanId,
+        paidImmediately: newStudentPaidNow,
       });
     }
     setName('');
@@ -155,9 +254,224 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           Gestão da Academia
         </h1>
         <p className="text-xs text-neutral-400">
-          Painel do Proprietário • Cadastre treinadores, alunos e gerencie sua academia
+          Painel do Proprietário • Equipe, alunos, matrículas e planos recorrentes
         </p>
       </div>
+
+      {/* Section Switcher */}
+      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+        <button
+          type="button"
+          onClick={() => setOwnerSection('team')}
+          className={`py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+            ownerSection === 'team'
+              ? 'bg-orange-500 text-black'
+              : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          <Users className="w-3.5 h-3.5" />
+          Equipe & Alunos
+        </button>
+        <button
+          type="button"
+          onClick={() => setOwnerSection('plans')}
+          className={`py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+            ownerSection === 'plans'
+              ? 'bg-orange-500 text-black'
+              : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          <CreditCard className="w-3.5 h-3.5" />
+          Planos & Cobranças
+        </button>
+      </div>
+
+      {ownerSection === 'plans' ? (
+        <div className="space-y-4">
+          {/* Financial Summary KPIs */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <p className="text-[10px] uppercase font-bold text-neutral-400 flex items-center gap-1">
+                <Wallet className="w-3 h-3 text-orange-500" />
+                Recebido
+              </p>
+              <p className="text-sm font-black text-white mt-1">
+                {formatBRL(financialStats.paidTotal)}
+              </p>
+            </div>
+            <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <p className="text-[10px] uppercase font-bold text-neutral-400">
+                Em Aberto
+              </p>
+              <p className="text-sm font-black text-orange-400 mt-1">
+                {formatBRL(financialStats.pendingTotal)}
+              </p>
+            </div>
+            <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <p className="text-[10px] uppercase font-bold text-neutral-400">
+                Equiv./Mês
+              </p>
+              <p className="text-sm font-black text-white mt-1">
+                {formatBRL(financialStats.mrrEstimate)}
+              </p>
+            </div>
+          </div>
+
+          {/* 6 Membership Plans Catalog */}
+          <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3">
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-orange-500 flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5" />
+                Planos da Academia (Cobrança por Ciclo)
+              </h3>
+              <p className="text-[11px] text-neutral-400 mt-0.5">
+                Cada plano cobra 1 única vez por período (ex.: Trimestral cobra apenas a cada 3 meses, Anual apenas a cada 12 meses).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {membershipPlans.map((plan) => {
+                const enrolledCount = students.filter(
+                  (s) => s.membership?.planId === plan.id
+                ).length;
+                const isEditing = editingPlanId === plan.id;
+
+                return (
+                  <div
+                    key={plan.id}
+                    className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-black text-white">
+                        {plan.name}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-neutral-900 text-[9px] font-bold text-neutral-300">
+                        {enrolledCount} {enrolledCount === 1 ? 'aluno' : 'alunos'}
+                      </span>
+                    </div>
+
+                    {isEditing ? (
+                      <div className="flex items-center gap-1 pt-0.5">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="1"
+                          value={editingPlanPrice}
+                          onChange={(e) => setEditingPlanPrice(e.target.value)}
+                          className="w-full px-2 py-1 rounded-lg bg-neutral-950 border border-orange-500 text-xs font-bold text-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = parseFloat(editingPlanPrice.replace(',', '.'));
+                            if (!Number.isNaN(val) && val > 0) {
+                              onUpdateMembershipPlan(plan.id, { priceBRL: val });
+                            }
+                            setEditingPlanId(null);
+                          }}
+                          className="p-1.5 rounded-lg bg-orange-500 text-black"
+                          title="Salvar valor"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-black text-orange-400">
+                          {formatBRL(plan.priceBRL)}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPlanId(plan.id);
+                            setEditingPlanPrice(String(plan.priceBRL));
+                          }}
+                          className="p-1 rounded-lg text-neutral-400 hover:text-orange-400"
+                          title={`Editar preço do plano ${plan.name}`}
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+
+                    <p className="text-[10px] font-bold text-neutral-300">
+                      {plan.recurrenceLabel}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Student Enrollments & Recurring Billing List */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">
+              Matrículas & Cobranças dos Alunos ({students.length})
+            </h3>
+            {students.map((st) => {
+              const m = st.membership;
+              const plan = m ? getPlanById(membershipPlans, m.planId) : null;
+              return (
+                <div
+                  key={st.id}
+                  className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-white truncate">
+                        {st.name}
+                      </p>
+                      {m && plan ? (
+                        <p className="text-[10px] text-neutral-400 mt-0.5">
+                          <span className="font-mono text-neutral-300">
+                            {m.enrollmentCode}
+                          </span>{' '}
+                          • Plano{' '}
+                          <span className="text-orange-400 font-bold">
+                            {plan.name}
+                          </span>{' '}
+                          ({formatBRL(m.priceBRL)} • {plan.recurrenceLabel})
+                        </p>
+                      ) : (
+                        <p className="text-[10px] text-neutral-500 mt-0.5">
+                          Sem plano vinculado
+                        </p>
+                      )}
+                    </div>
+                    {m && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${getStatusBadgeClasses(
+                          m.status
+                        )}`}
+                      >
+                        {getStatusLabel(m.status)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-900">
+                    <span className="text-[10px] text-neutral-400 flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-orange-500" />
+                      {m
+                        ? `Próxima cobrança: ${formatDateBR(m.nextBillingDateISO)}`
+                        : 'Configure o plano'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMembershipModalStudentId(st.id)}
+                      className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-[10px] font-black flex items-center gap-1"
+                    >
+                      <CreditCard className="w-3 h-3" />
+                      {m ? 'Gerenciar Cobranças' : 'Matricular'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-3 gap-2">
@@ -397,6 +711,31 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               placeholder="Observações / restrições do aluno..."
               className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
             />
+            <div className="p-3 rounded-xl bg-black border border-neutral-800 space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-orange-400 block">
+                Plano de Matrícula (Cobrança por Ciclo)
+              </label>
+              <select
+                value={newStudentPlanId}
+                onChange={(e) => setNewStudentPlanId(e.target.value as BillingCycle)}
+                className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs font-bold text-white"
+              >
+                {membershipPlans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {formatBRL(p.priceBRL)} ({p.recurrenceLabel})
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-2 text-[11px] text-neutral-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newStudentPaidNow}
+                  onChange={(e) => setNewStudentPaidNow(e.target.checked)}
+                  className="accent-orange-500"
+                />
+                1ª cobrança do ciclo já paga na matrícula
+              </label>
+            </div>
           </>
         )}
 
@@ -549,6 +888,15 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                   <p className="text-[10px] text-neutral-400 truncate">
                     Login: <span className="font-mono text-orange-400">{st.username}</span> •{' '}
                     {st.goal}
+                    {st.membership && (
+                      <>
+                        {' '}
+                        •{' '}
+                        <span className="text-white font-bold">
+                          {getPlanById(membershipPlans, st.membership.planId).name}
+                        </span>
+                      </>
+                    )}
                   </p>
                   <select
                     value={st.trainerId}
@@ -564,6 +912,14 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMembershipModalStudentId(st.id)}
+                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-orange-400 hover:bg-orange-500 hover:text-black"
+                  title="Plano, matrícula e cobranças"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setEditingStudent(st)}
@@ -612,6 +968,20 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           );
         })}
       </div>
+        </>
+      )}
+
+      {membershipModalStudent && (
+        <MembershipModal
+          student={membershipModalStudent}
+          plans={membershipPlans}
+          onClose={() => setMembershipModalStudentId(null)}
+          onEnrollOrChangePlan={onEnrollOrChangeStudentPlan}
+          onMarkChargePaid={onMarkChargePaid}
+          onGenerateNextCharge={onGenerateNextStudentCharge}
+          onUpdateSettings={onUpdateStudentMembershipSettings}
+        />
+      )}
 
       {editorConfig && (
         <ImageEditorModal

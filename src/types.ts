@@ -184,6 +184,59 @@ export interface AppThemeConfig {
   customAnatomy: CustomAnatomyModels;
 }
 
+export type BillingCycle =
+  | 'semanal'
+  | 'mensal'
+  | 'bimestral'
+  | 'trimestral'
+  | 'semestral'
+  | 'anual';
+
+export type BillingStatus = 'pago' | 'pendente' | 'atrasado' | 'cancelado';
+
+export type MembershipStatus = 'ativa' | 'pendente' | 'atrasada' | 'trancada' | 'cancelada';
+
+export type PaymentMethod = 'PIX' | 'Cartão de Crédito' | 'Débito' | 'Dinheiro' | 'Boleto';
+
+export interface MembershipPlan {
+  id: BillingCycle;
+  name: string;
+  billingCycle: BillingCycle;
+  intervalDays?: number;
+  intervalMonths?: number;
+  recurrenceLabel: string;
+  priceBRL: number;
+  description: string;
+  active: boolean;
+}
+
+export interface BillingCharge {
+  id: string;
+  studentId: string;
+  planId: BillingCycle;
+  planName: string;
+  amountBRL: number;
+  cycleLabel: string;
+  periodStartISO: string;
+  periodEndISO: string;
+  dueDateISO: string;
+  status: BillingStatus;
+  paidAtISO?: string;
+  paymentMethod?: PaymentMethod;
+}
+
+export interface StudentMembership {
+  enrollmentCode: string;
+  planId: BillingCycle;
+  priceBRL: number;
+  startDateISO: string;
+  nextBillingDateISO: string;
+  status: MembershipStatus;
+  autoRenew: boolean;
+  paymentMethod: PaymentMethod;
+  charges: BillingCharge[];
+}
+
 export interface Student {
   id: string;
   name: string;
@@ -201,6 +254,7 @@ export interface Student {
   injuries: InjuryRecord[];
   enabledExercises: WorkoutExerciseTarget[];
   customWorkoutTitle: string;
+  membership?: StudentMembership;
 }
 
 export interface UserProfile {

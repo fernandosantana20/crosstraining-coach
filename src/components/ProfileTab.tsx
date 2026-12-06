@@ -7,10 +7,20 @@ import {
   LogOut,
   ShieldCheck,
   Pencil,
+  CreditCard,
+  Calendar,
 } from 'lucide-react';
-import { AppRole, Student, TrainerAccount, UserProfile } from '../types';
+import {
+  AppRole,
+  MembershipPlan,
+  Student,
+  TrainerAccount,
+  UserProfile,
+} from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
+import { getStatusBadgeClasses, getStatusLabel } from './MembershipModal';
+import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
 
 interface ProfileTabProps {
   role: AppRole;
@@ -21,6 +31,7 @@ interface ProfileTabProps {
   totalSessions: number;
   totalExercises: number;
   totalStudents: number;
+  membershipPlans: MembershipPlan[];
   onUpdateTrainerAvatar: (url: string) => void;
   onUpdateStudentAvatar: (url: string) => void;
   onUpdateTrainerInfo: (patch: Partial<TrainerAccount>) => void;
@@ -38,6 +49,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   totalSessions,
   totalExercises,
   totalStudents,
+  membershipPlans,
   onUpdateTrainerAvatar,
   onUpdateStudentAvatar,
   onUpdateTrainerInfo,
@@ -242,6 +254,87 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </form>
         </div>
       )}
+
+      {/* Student Membership & Plan Card */}
+      {isStudent && activeStudent.membership && (() => {
+        const m = activeStudent.membership;
+        const plan = getPlanById(membershipPlans, m.planId);
+        return (
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-orange-500 flex items-center gap-1">
+                  <CreditCard className="w-3.5 h-3.5" />
+                  Minha Matrícula & Plano
+                </p>
+                <p className="text-base font-black text-white mt-0.5">
+                  Plano {plan.name}{' '}
+                  <span className="text-orange-400">• {formatBRL(m.priceBRL)}</span>
+                </p>
+                <p className="text-[11px] text-neutral-400">
+                  {m.enrollmentCode} • {plan.recurrenceLabel} ({m.paymentMethod})
+                </p>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${getStatusBadgeClasses(
+                  m.status
+                )}`}
+              >
+                {getStatusLabel(m.status)}
+              </span>
+            </div>
+
+            <div className="p-2.5 rounded-2xl bg-black border border-neutral-900 flex items-center justify-between text-xs">
+              <span className="text-neutral-400 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-orange-500" />
+                Próxima cobrança
+              </span>
+              <span className="font-black text-white">
+                {formatDateBR(m.nextBillingDateISO)}
+              </span>
+            </div>
+
+            {m.charges.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                  Últimas Cobranças
+                </p>
+                {m.charges.slice(0, 3).map((ch) => (
+                  <div
+                    key={ch.id}
+                    className="px-3 py-2 rounded-xl bg-black border border-neutral-900 flex items-center justify-between text-[11px]"
+                  >
+                    <div>
+                      <p className="font-bold text-white">{ch.cycleLabel}</p>
+                      <p className="text-[10px] text-neutral-500">
+                        Venc.: {formatDateBR(ch.dueDateISO)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-black text-white">{formatBRL(ch.amountBRL)}</p>
+                      <span
+                        className={`text-[9px] font-bold ${
+                          ch.status === 'pago'
+                            ? 'text-orange-400'
+                            : ch.status === 'atrasado'
+                            ? 'text-red-400'
+                            : 'text-neutral-300'
+                        }`}
+                      >
+                        {ch.status === 'pago'
+                          ? 'Pago'
+                          : ch.status === 'atrasado'
+                          ? 'Atrasado'
+                          : 'Pendente'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Install PWA Tip */}
       <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 flex items-start gap-3">

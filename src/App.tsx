@@ -328,6 +328,7 @@ export default function App() {
               students={store.students}
               activeStudent={store.activeStudent}
               totalSessions={store.sessions.length}
+              membershipPlans={store.membershipPlans}
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
               onUpdateLogo={(appLogoUrl) => store.updateTheme({ appLogoUrl })}
@@ -343,6 +344,11 @@ export default function App() {
               onDeleteStudent={store.deleteStudent}
               onResetStudentPassword={store.resetStudentPassword}
               onResetTrainerPassword={store.resetTrainerPassword}
+              onUpdateMembershipPlan={store.updateMembershipPlan}
+              onEnrollOrChangeStudentPlan={store.enrollOrChangeStudentPlan}
+              onMarkChargePaid={store.markChargePaid}
+              onGenerateNextStudentCharge={store.generateNextStudentCharge}
+              onUpdateStudentMembershipSettings={store.updateStudentMembershipSettings}
             />
           )}
 
@@ -446,6 +452,7 @@ export default function App() {
               totalSessions={store.activeStudentSessions.length}
               totalExercises={store.exercises.length}
               totalStudents={store.visibleStudents.length}
+              membershipPlans={store.membershipPlans}
               onUpdateTrainerAvatar={(url) =>
                 store.updateTrainer(store.activeTrainer.id, { avatarUrl: url })
               }

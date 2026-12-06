@@ -2,12 +2,17 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   AppThemeConfig,
   AuthSession,
+  BillingCycle,
   CustomAnatomyModels,
   Exercise,
   InjuryRecord,
   LoggedSet,
+  MembershipPlan,
+  MembershipStatus,
   MuscleGroup,
+  PaymentMethod,
   Student,
+  StudentMembership,
   TrainerAccount,
   UserProfile,
   WorkoutExerciseTarget,
@@ -17,6 +22,15 @@ import {
 import { INITIAL_EXERCISES } from '../data/exercises';
 import { INITIAL_PLANS, INITIAL_SESSIONS } from '../data/plans';
 import { parseSharedStudentFromUrl } from '../utils/shareWorkout';
+import {
+  DEFAULT_MEMBERSHIP_PLANS,
+  computeMembershipStatus,
+  createInitialMembership,
+  generateEnrollmentCode,
+  generateNextCycleCharge,
+  getPlanById,
+  reconcileMembershipCycles,
+} from '../utils/billing';
 import { isCloudEnabled, supabase } from '../lib/supabase';
 
 const STORAGE_KEY = 'crosstraining_coach_v5_auth';
@@ -76,6 +90,15 @@ const INITIAL_STUDENTS: Student[] = [
       { exerciseId: 'puxada-alta-frente', sets: 4, reps: 10, restSeconds: 75, targetWeightKg: 45 },
       { exerciseId: 'triceps-pulley-corda', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
     ],
+    membership: createInitialMembership({
+      studentId: 'student-1',
+      plan: getPlanById(DEFAULT_MEMBERSHIP_PLANS, 'trimestral'),
+      startDateISO: daysAgoISO(12),
+      paymentMethod: 'PIX',
+      autoRenew: true,
+      paidImmediately: true,
+      enrollmentCode: 'MAT-2026-001',
+    }),
   },
   {
     id: 'student-2',
@@ -112,6 +135,15 @@ const INITIAL_STUDENTS: Student[] = [
       { exerciseId: 'gluteo-coice-polia', sets: 3, reps: 15, restSeconds: 60, targetWeightKg: 15 },
       { exerciseId: 'cadeira-abdutora', sets: 4, reps: 15, restSeconds: 45, targetWeightKg: 50 },
     ],
+    membership: createInitialMembership({
+      studentId: 'student-2',
+      plan: getPlanById(DEFAULT_MEMBERSHIP_PLANS, 'mensal'),
+      startDateISO: daysAgoISO(8),
+      paymentMethod: 'Cartão de Crédito',
+      autoRenew: true,
+      paidImmediately: true,
+      enrollmentCode: 'MAT-2026-002',
+    }),
   },
   {
     id: 'student-3',
@@ -138,6 +170,15 @@ const INITIAL_STUDENTS: Student[] = [
       { exerciseId: 'rosca-scott-maquina', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 15 },
       { exerciseId: 'bike-ergometrica-hiit', sets: 1, reps: 15, restSeconds: 60, targetWeightKg: 0 },
     ],
+    membership: createInitialMembership({
+      studentId: 'student-3',
+      plan: getPlanById(DEFAULT_MEMBERSHIP_PLANS, 'semestral'),
+      startDateISO: daysAgoISO(2),
+      paymentMethod: 'PIX',
+      autoRenew: true,
+      paidImmediately: false,
+      enrollmentCode: 'MAT-2026-003',
+    }),
   },
 ];
 
@@ -206,6 +247,7 @@ function studentToRow(s: Student) {
     enabled_exercises: s.enabledExercises,
     weight_history: s.weightHistory,
     injuries: s.injuries,
+    membership: s.membership || null,
     updated_at: new Date().toISOString(),
   };
 }
@@ -213,6 +255,7 @@ function studentToRow(s: Student) {
 function rowToStudent(row: Record<string, unknown>): Student {
   const defaultMap = new Map(INITIAL_STUDENTS.map((s) => [s.id, s]));
   const def = defaultMap.get(String(row.id));
+  const rawMembership = (row.membership as StudentMembership | null | undefined) || def?.membership;
   return {
     id: String(row.id),
     name: String(row.name || 'Aluno'),
@@ -234,6 +277,9 @@ function rowToStudent(row: Record<string, unknown>): Student {
       ? (row.weight_history as Student['weightHistory'])
       : [],
     injuries: Array.isArray(row.injuries) ? (row.injuries as InjuryRecord[]) : [],
+    membership: rawMembership
+      ? reconcileMembershipCycles(String(row.id), rawMembership, DEFAULT_MEMBERSHIP_PLANS)
+      : undefined,
   };
 }
 
@@ -282,6 +328,7 @@ interface PersistedState {
   sessions: WorkoutSession[];
   profile: UserProfile;
   exerciseGoals: Record<string, number>;
+  membershipPlans: MembershipPlan[];
 }
 
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
@@ -308,6 +355,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
       'agachamento-livre-barra': 100,
       'leg-press-45': 220,
     },
+    membershipPlans: DEFAULT_MEMBERSHIP_PLANS,
   };
 
   try {
@@ -315,22 +363,32 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       const defaultMap = new Map(INITIAL_STUDENTS.map((st) => [st.id, st]));
+      const loadedMembershipPlans = parsed.membershipPlans?.length
+        ? parsed.membershipPlans
+        : DEFAULT_MEMBERSHIP_PLANS;
       const students = (parsed.students?.length ? parsed.students : INITIAL_STUDENTS).map(
-        (s) => ({
-          ...s,
-          username: s.username || defaultMap.get(s.id)?.username || s.id,
-          password: s.password || defaultMap.get(s.id)?.password || '1234',
-          trainerId: s.trainerId || defaultMap.get(s.id)?.trainerId || 'trainer-1',
-          gender: s.gender || defaultMap.get(s.id)?.gender || 'male',
-          weightHistory: s.weightHistory?.length
-            ? s.weightHistory
-            : [{ dateISO: new Date().toISOString(), weightKg: s.bodyWeightKg }],
-          injuries: s.injuries || [],
-        })
+        (s) => {
+          const existingMembership = s.membership || defaultMap.get(s.id)?.membership;
+          return {
+            ...s,
+            username: s.username || defaultMap.get(s.id)?.username || s.id,
+            password: s.password || defaultMap.get(s.id)?.password || '1234',
+            trainerId: s.trainerId || defaultMap.get(s.id)?.trainerId || 'trainer-1',
+            gender: s.gender || defaultMap.get(s.id)?.gender || 'male',
+            weightHistory: s.weightHistory?.length
+              ? s.weightHistory
+              : [{ dateISO: new Date().toISOString(), weightKg: s.bodyWeightKg }],
+            injuries: s.injuries || [],
+            membership: existingMembership
+              ? reconcileMembershipCycles(s.id, existingMembership, loadedMembershipPlans)
+              : undefined,
+          };
+        }
       );
       base = {
         ...base,
         ...parsed,
+        membershipPlans: loadedMembershipPlans,
         ownerUsername: parsed.ownerUsername || 'gestor',
         ownerPassword: parsed.ownerPassword || '123456',
         devUsername: parsed.devUsername || 'dev',
@@ -774,26 +832,200 @@ export function useAppStore() {
     (
       student: Omit<
         Student,
-        'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
-      >
+        'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries' | 'membership'
+      > & {
+        planId?: BillingCycle;
+        paymentMethod?: PaymentMethod;
+        paidImmediately?: boolean;
+      }
     ) => {
-      const newStudent: Student = {
-        ...student,
-        username: student.username.trim().toLowerCase(),
-        password: student.password.trim() || '123456',
-        mustChangePassword: student.mustChangePassword ?? true,
-        id: `student-${Date.now()}`,
-        customWorkoutTitle: `Treino Personalizado — ${student.name.split(' ')[0]}`,
-        weightHistory: [{ dateISO: new Date().toISOString(), weightKg: student.bodyWeightKg }],
-        injuries: [],
-        enabledExercises: [],
-      };
+      const { planId, paymentMethod, paidImmediately, ...studentFields } = student;
+      const newId = `student-${Date.now()}`;
+      setState((prev) => {
+        const chosenPlan = getPlanById(prev.membershipPlans, planId || 'mensal');
+        const enrollmentSeed = prev.students.length + 1;
+        const membership = createInitialMembership({
+          studentId: newId,
+          plan: chosenPlan,
+          paymentMethod: paymentMethod || 'PIX',
+          autoRenew: true,
+          paidImmediately: paidImmediately ?? true,
+          enrollmentCode: generateEnrollmentCode(enrollmentSeed),
+        });
+        const newStudent: Student = {
+          ...studentFields,
+          username: studentFields.username.trim().toLowerCase(),
+          password: studentFields.password.trim() || '123456',
+          mustChangePassword: studentFields.mustChangePassword ?? true,
+          id: newId,
+          customWorkoutTitle: `Treino Personalizado — ${studentFields.name.split(' ')[0]}`,
+          weightHistory: [
+            { dateISO: new Date().toISOString(), weightKg: studentFields.bodyWeightKg },
+          ],
+          injuries: [],
+          enabledExercises: [],
+          membership,
+        };
+        syncStudentToCloud(newStudent);
+        return {
+          ...prev,
+          students: [newStudent, ...prev.students],
+          activeStudentId: newStudent.id,
+        };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  // ================= MEMBERSHIP PLANS & RECURRING BILLING =================
+  const updateMembershipPlan = useCallback(
+    (planId: BillingCycle, patch: Partial<Pick<MembershipPlan, 'priceBRL' | 'description' | 'active'>>) => {
       setState((prev) => ({
         ...prev,
-        students: [newStudent, ...prev.students],
-        activeStudentId: newStudent.id,
+        membershipPlans: prev.membershipPlans.map((p) =>
+          p.id === planId ? { ...p, ...patch } : p
+        ),
       }));
-      syncStudentToCloud(newStudent);
+    },
+    []
+  );
+
+  const enrollOrChangeStudentPlan = useCallback(
+    (
+      studentId: string,
+      params: {
+        planId: BillingCycle;
+        customPriceBRL?: number;
+        paymentMethod?: PaymentMethod;
+        autoRenew?: boolean;
+        paidImmediately?: boolean;
+        startDateISO?: string;
+      }
+    ) => {
+      setState((prev) => {
+        const plan = getPlanById(prev.membershipPlans, params.planId);
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId) return s;
+          const existingCharges = s.membership?.charges || [];
+          const fresh = createInitialMembership({
+            studentId,
+            plan,
+            customPriceBRL: params.customPriceBRL,
+            startDateISO: params.startDateISO || new Date().toISOString(),
+            paymentMethod: params.paymentMethod || s.membership?.paymentMethod || 'PIX',
+            autoRenew: params.autoRenew ?? s.membership?.autoRenew ?? true,
+            paidImmediately: params.paidImmediately ?? false,
+            enrollmentCode: s.membership?.enrollmentCode || generateEnrollmentCode(),
+          });
+          // Keep previous paid/cancelled history while replacing active cycle with the new plan's single charge
+          const preservedHistory = existingCharges.filter(
+            (c) => c.status === 'pago' || c.status === 'cancelado'
+          );
+          const merged: StudentMembership = {
+            ...fresh,
+            charges: [...fresh.charges, ...preservedHistory],
+          };
+          return {
+            ...s,
+            membership: {
+              ...merged,
+              status: computeMembershipStatus(merged),
+            },
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const markChargePaid = useCallback(
+    (studentId: string, chargeId: string, paymentMethod?: PaymentMethod) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId || !s.membership) return s;
+          const nextCharges = s.membership.charges.map((c) =>
+            c.id === chargeId
+              ? {
+                  ...c,
+                  status: 'pago' as const,
+                  paidAtISO: new Date().toISOString(),
+                  paymentMethod: paymentMethod || c.paymentMethod || s.membership!.paymentMethod,
+                }
+              : c
+          );
+          const nextMembership: StudentMembership = {
+            ...s.membership,
+            charges: nextCharges,
+          };
+          return {
+            ...s,
+            membership: {
+              ...nextMembership,
+              status: computeMembershipStatus(nextMembership),
+            },
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const generateNextStudentCharge = useCallback(
+    (studentId: string) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId || !s.membership) return s;
+          const plan = getPlanById(prev.membershipPlans, s.membership.planId);
+          const nextMembership = generateNextCycleCharge(studentId, s.membership, plan);
+          return { ...s, membership: nextMembership };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const updateStudentMembershipSettings = useCallback(
+    (
+      studentId: string,
+      patch: {
+        autoRenew?: boolean;
+        paymentMethod?: PaymentMethod;
+        status?: MembershipStatus;
+        priceBRL?: number;
+      }
+    ) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId || !s.membership) return s;
+          const nextMembership: StudentMembership = {
+            ...s.membership,
+            ...patch,
+          };
+          const resolvedStatus =
+            patch.status === 'ativa'
+              ? computeMembershipStatus({ ...nextMembership, status: 'ativa' })
+              : patch.status ?? computeMembershipStatus(nextMembership);
+          return {
+            ...s,
+            membership: {
+              ...nextMembership,
+              status: resolvedStatus,
+            },
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
     },
     [syncStudentToCloud]
   );
@@ -1432,6 +1664,11 @@ export function useAppStore() {
     assignStudentTrainer,
     deleteStudent,
     updateStudent,
+    updateMembershipPlan,
+    enrollOrChangeStudentPlan,
+    markChargePaid,
+    generateNextStudentCharge,
+    updateStudentMembershipSettings,
     updateStudentAvatar,
     updateTheme,
     updateCustomAnatomy,
