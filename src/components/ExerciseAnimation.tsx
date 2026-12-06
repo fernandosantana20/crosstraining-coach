@@ -90,11 +90,36 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
     }
 
     const scale = 1 + t * 0.045;
+    const cMaskId = `compact-mask-${animationType}-${gender}`;
+    const cWhiteId = `compact-white-${animationType}-${gender}`;
+    const cFeatherId = `compact-feather-${animationType}-${gender}`;
     return (
       <div
         className={`relative overflow-hidden rounded-xl bg-black border border-neutral-800 h-20 ${className}`}
       >
         <svg viewBox={region.crop} className="w-full h-full select-none">
+          <defs>
+            <filter id={cWhiteId}>
+              <feColorMatrix
+                type="matrix"
+                values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"
+              />
+            </filter>
+            <filter id={cFeatherId} x="-15%" y="-15%" width="130%" height="130%">
+              <feGaussianBlur stdDeviation="1.2" />
+            </filter>
+            <mask id={cMaskId}>
+              <image
+                href={anatomyImgSrc}
+                x="0"
+                y="0"
+                width="320"
+                height="680"
+                preserveAspectRatio="xMidYMid meet"
+                filter={`url(#${cWhiteId})`}
+              />
+            </mask>
+          </defs>
           <g
             style={{
               transformOrigin: '160px 300px',
@@ -109,22 +134,26 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
               height="680"
               preserveAspectRatio="xMidYMid meet"
             />
-            {region.paths.map((d, idx) => (
-              <g key={idx}>
-                <path
-                  d={d}
-                  fill="#FF6B00"
-                  fillOpacity={muscleOpacity * 0.85}
-                  style={{ mixBlendMode: 'multiply' }}
-                />
-                <path
-                  d={d}
-                  fill="#FF6B00"
-                  fillOpacity={muscleOpacity * 0.4}
-                  style={{ mixBlendMode: 'screen' }}
-                />
-              </g>
-            ))}
+            <g mask={`url(#${cMaskId})`}>
+              {region.paths.map((d, idx) => (
+                <g key={idx}>
+                  <path
+                    d={d}
+                    fill="#FF6B00"
+                    fillOpacity={muscleOpacity * 0.92}
+                    style={{ mixBlendMode: 'multiply' }}
+                    filter={`url(#${cFeatherId})`}
+                  />
+                  <path
+                    d={d}
+                    fill="#FF6B00"
+                    fillOpacity={muscleOpacity * 0.24}
+                    style={{ mixBlendMode: 'screen' }}
+                    filter={`url(#${cFeatherId})`}
+                  />
+                </g>
+              ))}
+            </g>
           </g>
         </svg>
       </div>
@@ -715,13 +744,26 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
           ) : (
             <svg viewBox={region.crop} className="w-full h-full select-none">
               <defs>
-                <filter id="live-3d-glow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="7" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
+                <filter id="live-3d-white">
+                  <feColorMatrix
+                    type="matrix"
+                    values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"
+                  />
                 </filter>
+                <filter id="live-3d-feather" x="-15%" y="-15%" width="130%" height="130%">
+                  <feGaussianBlur stdDeviation="1.4" />
+                </filter>
+                <mask id="live-3d-mask">
+                  <image
+                    href={anatomyImgSrc}
+                    x="0"
+                    y="0"
+                    width="320"
+                    height="680"
+                    preserveAspectRatio="xMidYMid meet"
+                    filter="url(#live-3d-white)"
+                  />
+                </mask>
               </defs>
               <g
                 style={{
@@ -737,23 +779,26 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
                   height="680"
                   preserveAspectRatio="xMidYMid meet"
                 />
-                {region.paths.map((d, idx) => (
-                  <g key={idx}>
-                    <path
-                      d={d}
-                      fill="#FF6B00"
-                      fillOpacity={muscleOpacity * 0.88}
-                      style={{ mixBlendMode: 'multiply' }}
-                      filter="url(#live-3d-glow)"
-                    />
-                    <path
-                      d={d}
-                      fill="#FF6B00"
-                      fillOpacity={muscleOpacity * 0.45}
-                      style={{ mixBlendMode: 'screen' }}
-                    />
-                  </g>
-                ))}
+                <g mask="url(#live-3d-mask)">
+                  {region.paths.map((d, idx) => (
+                    <g key={idx}>
+                      <path
+                        d={d}
+                        fill="#FF6B00"
+                        fillOpacity={muscleOpacity * 0.95}
+                        style={{ mixBlendMode: 'multiply' }}
+                        filter="url(#live-3d-feather)"
+                      />
+                      <path
+                        d={d}
+                        fill="#FF6B00"
+                        fillOpacity={muscleOpacity * 0.25}
+                        style={{ mixBlendMode: 'screen' }}
+                        filter="url(#live-3d-feather)"
+                      />
+                    </g>
+                  ))}
+                </g>
               </g>
             </svg>
           )}
