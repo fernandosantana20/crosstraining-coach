@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   AnatomyGender,
+  CustomAnatomyModels,
   Exercise,
   LoggedExercise,
   LoggedSet,
@@ -26,6 +27,7 @@ interface ActiveWorkoutProps {
   studentId: string;
   studentName: string;
   studentGender: AnatomyGender;
+  customAnatomy?: CustomAnatomyModels;
   planName: string;
   day: WorkoutDay;
   exercises: Exercise[];
@@ -58,6 +60,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
   studentId,
   studentName,
   studentGender,
+  customAnatomy,
   planName,
   day,
   exercises,
@@ -288,6 +291,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
               animationType={currentEx.animationType}
               primaryMuscle={currentEx.primaryMuscle}
               gender={studentGender}
+              customAnatomy={customAnatomy}
               showControls
             />
 

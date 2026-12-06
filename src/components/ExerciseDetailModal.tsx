@@ -17,7 +17,7 @@ import {
   History,
   BookOpen,
 } from 'lucide-react';
-import { AnatomyGender, Exercise, LoggedSet } from '../types';
+import { AnatomyGender, CustomAnatomyModels, Exercise, LoggedSet } from '../types';
 import { uploadExerciseMediaToCloud } from '../lib/supabase';
 import { ExerciseAnimation } from './ExerciseAnimation';
 import { MuscleAvatar } from './MuscleAvatar';
@@ -39,6 +39,7 @@ interface ExerciseDetailModalProps {
   isTrainerMode: boolean;
   activeStudentName: string;
   activeStudentGender: AnatomyGender;
+  customAnatomy?: CustomAnatomyModels;
   isEnabledForStudent: boolean;
   onToggleForStudent: () => void;
   onToggleFavorite: () => void;
@@ -57,6 +58,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   isTrainerMode,
   activeStudentName,
   activeStudentGender,
+  customAnatomy,
   isEnabledForStudent,
   onToggleForStudent,
   onToggleFavorite,
@@ -264,6 +266,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   animationType={exercise.animationType}
                   primaryMuscle={exercise.primaryMuscle}
                   gender={activeStudentGender}
+                  customAnatomy={customAnatomy}
                   showControls
                 />
               )}
@@ -407,6 +410,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   <MuscleAvatar
                     muscle={exercise.primaryMuscle}
                     gender={activeStudentGender}
+                    customAnatomy={customAnatomy}
                     size={64}
                     active
                   />

@@ -12,7 +12,7 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
-import { AnatomyGender, EquipmentCategory, Exercise, MuscleGroup } from '../types';
+import { AnatomyGender, CustomAnatomyModels, EquipmentCategory, Exercise, MuscleGroup } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
 import { MuscleAvatar, FullBodyMap } from './MuscleAvatar';
 import { ExerciseAnimation } from './ExerciseAnimation';
@@ -24,6 +24,7 @@ interface ExercisesTabProps {
   isTrainerMode: boolean;
   activeStudentName: string;
   activeStudentGender: AnatomyGender;
+  customAnatomy?: CustomAnatomyModels;
   enabledExerciseIds: Set<string>;
   onToggleExerciseForStudent: (ex: Exercise) => void;
   onSelectExercise: (ex: Exercise) => void;
@@ -50,6 +51,7 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
   isTrainerMode,
   activeStudentName,
   activeStudentGender,
+  customAnatomy,
   enabledExerciseIds,
   onToggleExerciseForStudent,
   onSelectExercise,
@@ -251,7 +253,12 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
                   onClick={() => setSelectedMuscle(m.id)}
                   className="group flex flex-col items-center p-2.5 rounded-2xl bg-neutral-950 hover:bg-neutral-900 border border-neutral-800 hover:border-orange-500/60 transition-all active:scale-95"
                 >
-                  <MuscleAvatar muscle={m.id} gender={anatomyGender} size={68} />
+                  <MuscleAvatar
+                    muscle={m.id}
+                    gender={anatomyGender}
+                    customAnatomy={customAnatomy}
+                    size={68}
+                  />
                   <span className="mt-1.5 text-xs font-bold text-white group-hover:text-orange-400 transition-colors">
                     {m.label}
                   </span>
@@ -278,7 +285,11 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
               <p className="text-center text-xs text-neutral-400">
                 Toque diretamente no músculo desejado no modelo {anatomyGender === 'male' ? 'masculino' : 'feminino'}
               </p>
-              <FullBodyMap gender={anatomyGender} onSelectMuscle={(m) => setSelectedMuscle(m)} />
+              <FullBodyMap
+                gender={anatomyGender}
+                customAnatomy={customAnatomy}
+                onSelectMuscle={(m) => setSelectedMuscle(m)}
+              />
               <div className="flex justify-center pt-1">
                 <button
                   type="button"
@@ -354,6 +365,7 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
                           animationType={ex.animationType}
                           primaryMuscle={ex.primaryMuscle}
                           gender={anatomyGender}
+                          customAnatomy={customAnatomy}
                           compact
                         />
                       )}

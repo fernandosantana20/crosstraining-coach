@@ -186,11 +186,17 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
-                      isActive ? 'bg-black text-orange-500' : 'bg-neutral-900 text-orange-500 border border-neutral-800'
+                    className={`w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-xs font-black ${
+                      isActive
+                        ? 'bg-black text-orange-500'
+                        : 'bg-neutral-900 text-orange-500 border border-neutral-800'
                     }`}
                   >
-                    {st.name.charAt(0).toUpperCase()}
+                    {st.avatarUrl ? (
+                      <img src={st.avatarUrl} alt={st.name} className="w-full h-full object-cover" />
+                    ) : (
+                      st.name.charAt(0).toUpperCase()
+                    )}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${

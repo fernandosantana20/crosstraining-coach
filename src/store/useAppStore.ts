@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   AppRole,
+  AppThemeConfig,
+  CustomAnatomyModels,
   Exercise,
   InjuryRecord,
   LoggedSet,
   MuscleGroup,
   Student,
+  TrainerAccount,
   UserProfile,
   WorkoutExerciseTarget,
   WorkoutPlan,
@@ -174,10 +177,34 @@ function rowToSession(row: Record<string, unknown>): WorkoutSession {
   };
 }
 
+const DEFAULT_TRAINERS: TrainerAccount[] = [
+  {
+    id: 'trainer-1',
+    name: 'Treinador Fernando',
+    specialty: 'Hipertrofia & Biomecânica',
+    cref: 'CREF 000000-G/SP',
+  },
+];
+
+const DEFAULT_THEME: AppThemeConfig = {
+  appName: 'CrossTraining Coach',
+  appLogoUrl: undefined,
+  accentColor: '#FF6B00',
+  backgroundColor: '#000000',
+  surfaceColor: '#0A0A0A',
+  fontFamily: 'Inter',
+  layoutDensity: 'normal',
+  cardRadius: 'rounded',
+  customAnatomy: {},
+};
+
 interface PersistedState {
   role: AppRole;
+  trainers: TrainerAccount[];
+  activeTrainerId: string;
   students: Student[];
   activeStudentId: string;
+  theme: AppThemeConfig;
   exercises: Exercise[];
   plans: WorkoutPlan[];
   activePlanId: string;
@@ -199,8 +226,11 @@ const DEFAULT_PROFILE: UserProfile = {
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
   let base: PersistedState = {
     role: 'trainer',
+    trainers: DEFAULT_TRAINERS,
+    activeTrainerId: DEFAULT_TRAINERS[0].id,
     students: INITIAL_STUDENTS,
     activeStudentId: INITIAL_STUDENTS[0].id,
+    theme: DEFAULT_THEME,
     exercises: INITIAL_EXERCISES,
     plans: INITIAL_PLANS,
     activePlanId: INITIAL_PLANS[0].id,
@@ -233,6 +263,9 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
       base = {
         ...base,
         ...parsed,
+        trainers: parsed.trainers?.length ? parsed.trainers : DEFAULT_TRAINERS,
+        activeTrainerId: parsed.activeTrainerId || (parsed.trainers?.[0]?.id ?? DEFAULT_TRAINERS[0].id),
+        theme: { ...DEFAULT_THEME, ...(parsed.theme || {}), customAnatomy: { ...(parsed.theme?.customAnatomy || {}) } },
         students,
         activeStudentId: parsed.activeStudentId || students[0].id,
         exercises: parsed.exercises?.length ? parsed.exercises : INITIAL_EXERCISES,
@@ -300,6 +333,18 @@ export function useAppStore() {
       // ignore quota errors
     }
   }, [state]);
+
+  // Apply live theme CSS variables (colors, font) immediately
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--brand-accent', state.theme.accentColor || '#FF6B00');
+    root.style.setProperty('--brand-bg', state.theme.backgroundColor || '#000000');
+    root.style.setProperty('--brand-surface', state.theme.surfaceColor || '#0A0A0A');
+    root.style.setProperty(
+      '--font-sans',
+      `'${state.theme.fontFamily || 'Inter'}', -apple-system, BlinkMacSystemFont, sans-serif`
+    );
+  }, [state.theme]);
 
   // Background helper to sync a student record to Supabase
   const syncStudentToCloud = useCallback((student: Student) => {
@@ -455,6 +500,88 @@ export function useAppStore() {
 
   const setActiveStudentId = useCallback((studentId: string) => {
     setState((prev) => ({ ...prev, activeStudentId: studentId }));
+  }, []);
+
+  const setActiveTrainerId = useCallback((trainerId: string) => {
+    setState((prev) => ({ ...prev, activeTrainerId: trainerId }));
+  }, []);
+
+  const addTrainer = useCallback((trainer: Omit<TrainerAccount, 'id'>) => {
+    const created: TrainerAccount = { ...trainer, id: `trainer-${Date.now()}` };
+    setState((prev) => ({
+      ...prev,
+      trainers: [created, ...prev.trainers],
+      activeTrainerId: created.id,
+      profile: { ...prev.profile, name: created.name },
+    }));
+  }, []);
+
+  const updateTrainer = useCallback((trainerId: string, patch: Partial<TrainerAccount>) => {
+    setState((prev) => {
+      const nextTrainers = prev.trainers.map((t) =>
+        t.id === trainerId ? { ...t, ...patch } : t
+      );
+      const isAct = prev.activeTrainerId === trainerId;
+      return {
+        ...prev,
+        trainers: nextTrainers,
+        profile: isAct && patch.name ? { ...prev.profile, name: patch.name } : prev.profile,
+      };
+    });
+  }, []);
+
+  const deleteTrainer = useCallback((trainerId: string) => {
+    setState((prev) => {
+      if (prev.trainers.length <= 1) return prev;
+      const remaining = prev.trainers.filter((t) => t.id !== trainerId);
+      return {
+        ...prev,
+        trainers: remaining,
+        activeTrainerId:
+          prev.activeTrainerId === trainerId ? remaining[0].id : prev.activeTrainerId,
+      };
+    });
+  }, []);
+
+  const updateStudentAvatar = useCallback(
+    (studentId: string, avatarUrl: string | undefined) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId ? { ...s, avatarUrl } : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const updateTheme = useCallback((patch: Partial<AppThemeConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      theme: { ...prev.theme, ...patch },
+    }));
+  }, []);
+
+  const updateCustomAnatomy = useCallback(
+    (slot: keyof CustomAnatomyModels, dataUrl: string | undefined) => {
+      setState((prev) => ({
+        ...prev,
+        theme: {
+          ...prev.theme,
+          customAnatomy: {
+            ...prev.theme.customAnatomy,
+            [slot]: dataUrl,
+          },
+        },
+      }));
+    },
+    []
+  );
+
+  const resetTheme = useCallback(() => {
+    setState((prev) => ({ ...prev, theme: DEFAULT_THEME }));
   }, []);
 
   const addStudent = useCallback(
@@ -773,6 +900,9 @@ export function useAppStore() {
     setState(fresh.state);
   }, []);
 
+  const activeTrainer =
+    state.trainers.find((t) => t.id === state.activeTrainerId) || state.trainers[0];
+
   const activeStudent =
     state.students.find((s) => s.id === state.activeStudentId) || state.students[0];
 
@@ -895,15 +1025,24 @@ export function useAppStore() {
   return {
     ...state,
     cloudStatus,
+    activeTrainer,
     activeStudent,
     activeStudentSessions,
     activePlan,
     importBanner,
     dismissImportBanner,
     setRole,
+    setActiveTrainerId,
+    addTrainer,
+    updateTrainer,
+    deleteTrainer,
     setActiveStudentId,
     addStudent,
     deleteStudent,
+    updateStudentAvatar,
+    updateTheme,
+    updateCustomAnatomy,
+    resetTheme,
     updateStudentWorkoutTitle,
     updateStudentGender,
     logBodyWeight,

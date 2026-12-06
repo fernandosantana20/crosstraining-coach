@@ -1,11 +1,24 @@
 import React from 'react';
-import { AnatomyGender, MuscleGroup } from '../types';
+import { AnatomyGender, CustomAnatomyModels, MuscleGroup } from '../types';
 
 interface MuscleAvatarProps {
   muscle: MuscleGroup;
   gender?: AnatomyGender;
+  customAnatomy?: CustomAnatomyModels;
   size?: number;
   active?: boolean;
+}
+
+export function resolveAnatomyImage(
+  gender: AnatomyGender,
+  side: 'front' | 'back',
+  customAnatomy?: CustomAnatomyModels
+): string {
+  if (gender === 'male' && side === 'front' && customAnatomy?.maleFront) return customAnatomy.maleFront;
+  if (gender === 'male' && side === 'back' && customAnatomy?.maleBack) return customAnatomy.maleBack;
+  if (gender === 'female' && side === 'front' && customAnatomy?.femaleFront) return customAnatomy.femaleFront;
+  if (gender === 'female' && side === 'back' && customAnatomy?.femaleBack) return customAnatomy.femaleBack;
+  return `/anatomy/${gender}-${side}.png`;
 }
 
 // Precision-calibrated highlight zones on the 320x680 normalized 3D figures
@@ -174,6 +187,7 @@ export function getMuscleRegion(muscle: MuscleGroup, gender: AnatomyGender): Hig
 export const MuscleAvatar: React.FC<MuscleAvatarProps> = ({
   muscle,
   gender = 'male',
+  customAnatomy,
   size = 64,
   active = false,
 }) => {
@@ -207,7 +221,7 @@ export const MuscleAvatar: React.FC<MuscleAvatarProps> = ({
   }
 
   const region = getMuscleRegion(muscle, gender);
-  const imgSrc = `/anatomy/${gender}-${region.view}.png`;
+  const imgSrc = resolveAnatomyImage(gender, region.view, customAnatomy);
   const filterId = `glow-${muscle}-${gender}`;
 
   return (
@@ -260,6 +274,7 @@ export const MuscleAvatar: React.FC<MuscleAvatarProps> = ({
 
 interface FullBodyMapProps {
   gender?: AnatomyGender;
+  customAnatomy?: CustomAnatomyModels;
   selectedMuscle?: MuscleGroup | null;
   onSelectMuscle?: (m: MuscleGroup) => void;
   recoveryMap?: Partial<Record<MuscleGroup, number>>;
@@ -281,6 +296,7 @@ const BACK_MUSCLES: MuscleGroup[] = ['Costas', 'Tríceps', 'Glúteos', 'Panturri
  */
 export const FullBodyMap: React.FC<FullBodyMapProps> = ({
   gender = 'male',
+  customAnatomy,
   selectedMuscle,
   onSelectMuscle,
   recoveryMap,
@@ -299,7 +315,7 @@ export const FullBodyMap: React.FC<FullBodyMapProps> = ({
   };
 
   const renderFigure = (side: 'front' | 'back', label: string, muscles: MuscleGroup[]) => {
-    const imgSrc = `/anatomy/${gender}-${side}.png`;
+    const imgSrc = resolveAnatomyImage(gender, side, customAnatomy);
     return (
       <div className="flex flex-col items-center">
         <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-1">

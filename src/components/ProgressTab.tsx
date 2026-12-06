@@ -9,12 +9,13 @@ import {
   Plus,
   Check,
 } from 'lucide-react';
-import { Exercise, MuscleGroup, Student, WorkoutSession } from '../types';
+import { CustomAnatomyModels, Exercise, MuscleGroup, Student, WorkoutSession } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
 import { FullBodyMap } from './MuscleAvatar';
 
 interface ProgressTabProps {
   student: Student;
+  customAnatomy?: CustomAnatomyModels;
   sessions: WorkoutSession[];
   exercises: Exercise[];
   recovery: Record<MuscleGroup, { percent: number; hoursLeft: number }>;
@@ -27,6 +28,7 @@ const DONUT_PALETTE = ['#FF6B00', '#FB923C', '#FFFFFF', '#A3A3A3', '#525252'];
 
 export const ProgressTab: React.FC<ProgressTabProps> = ({
   student,
+  customAnatomy,
   sessions,
   exercises,
   recovery,
@@ -388,7 +390,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </div>
         </div>
 
-        <FullBodyMap gender={student.gender} recoveryMap={recoveryPctOnly} />
+        <FullBodyMap
+          gender={student.gender}
+          customAnatomy={customAnatomy}
+          recoveryMap={recoveryPctOnly}
+        />
 
         <div className="space-y-2 pt-2 border-t border-neutral-900">
           {topRecovering.map(([muscle, info]) => (

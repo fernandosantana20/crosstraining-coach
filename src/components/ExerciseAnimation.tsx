@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
-import { AnatomyGender, AnimationType, MuscleGroup } from '../types';
-import { getMuscleRegion } from './MuscleAvatar';
+import { AnatomyGender, AnimationType, CustomAnatomyModels, MuscleGroup } from '../types';
+import { getMuscleRegion, resolveAnatomyImage } from './MuscleAvatar';
 
 interface ExerciseAnimationProps {
   animationType: AnimationType;
   primaryMuscle: MuscleGroup;
   gender?: AnatomyGender;
+  customAnatomy?: CustomAnatomyModels;
   compact?: boolean;
   showControls?: boolean;
   className?: string;
@@ -18,6 +19,7 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
   animationType,
   primaryMuscle,
   gender = 'male',
+  customAnatomy,
   compact = false,
   showControls = false,
   className = '',
@@ -63,7 +65,7 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
   const plateColor = '#FF6B00';
 
   const region = getMuscleRegion(primaryMuscle, gender);
-  const anatomyImgSrc = `/anatomy/${gender}-${region.view}.png`;
+  const anatomyImgSrc = resolveAnatomyImage(gender, region.view, customAnatomy);
 
   // Compact thumbnail for exercise list cards: live pulsing 3D reference anatomy!
   if (compact) {

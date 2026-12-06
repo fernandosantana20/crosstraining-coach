@@ -1,7 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Dumbbell, ClipboardList, BarChart3, User, Users, CheckCircle2, X, Cloud } from 'lucide-react';
-import { AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
+import {
+  Dumbbell,
+  ClipboardList,
+  BarChart3,
+  User,
+  Users,
+  CheckCircle2,
+  X,
+  Cloud,
+  Code2,
+} from 'lucide-react';
+import { AppRole, AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
+import { DeveloperTab } from './components/DeveloperTab';
 import { TrainerTab } from './components/TrainerTab';
 import { ExercisesTab } from './components/ExercisesTab';
 import { WorkoutsTab } from './components/WorkoutsTab';
@@ -15,7 +26,11 @@ import { ShareStudentModal } from './components/ShareStudentModal';
 export default function App() {
   const store = useAppStore();
   const [activeTab, setActiveTab] = useState<AppTab>(
-    store.role === 'trainer' ? 'trainer' : 'workouts'
+    store.role === 'developer'
+      ? 'dev'
+      : store.role === 'trainer'
+      ? 'trainer'
+      : 'workouts'
   );
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
@@ -27,7 +42,8 @@ export default function App() {
     day: WorkoutDay;
   } | null>(null);
 
-  const isTrainerMode = store.role === 'trainer';
+  const isTrainerMode = store.role === 'trainer' || store.role === 'developer';
+  const isDevMode = store.role === 'developer';
 
   const selectedExercise = useMemo(
     () => store.exercises.find((e) => e.id === selectedExerciseId) || null,
@@ -44,14 +60,17 @@ export default function App() {
     setSelectedExerciseId(ex.id);
   };
 
-  const handleToggleRole = () => {
-    const nextRole = isTrainerMode ? 'student' : 'trainer';
+  const handleSetRole = (nextRole: AppRole) => {
     store.setRole(nextRole);
-    if (nextRole === 'student' && activeTab === 'trainer') {
-      setActiveTab('workouts');
-    } else if (nextRole === 'trainer') {
-      setActiveTab('trainer');
-    }
+    if (nextRole === 'developer') setActiveTab('dev');
+    else if (nextRole === 'trainer') setActiveTab('trainer');
+    else setActiveTab('workouts');
+  };
+
+  const handleCycleRole = () => {
+    const order: AppRole[] = ['trainer', 'student', 'developer'];
+    const next = order[(order.indexOf(store.role) + 1) % order.length];
+    handleSetRole(next);
   };
 
   const handleQuickTrainExercise = (ex: Exercise) => {
@@ -91,7 +110,15 @@ export default function App() {
     id: AppTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-  }[] = isTrainerMode
+  }[] = isDevMode
+    ? [
+        { id: 'dev', label: 'Dev Studio', icon: Code2 },
+        { id: 'trainer', label: 'Treinador', icon: Users },
+        { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
+        { id: 'progress', label: 'Evolução', icon: BarChart3 },
+        { id: 'profile', label: 'Perfil', icon: User },
+      ]
+    : isTrainerMode
     ? [
         { id: 'trainer', label: 'Treinador', icon: Users },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
@@ -106,25 +133,56 @@ export default function App() {
         { id: 'profile', label: 'Perfil', icon: User },
       ];
 
+  const layoutClass =
+    store.theme.layoutDensity === 'compact'
+      ? 'layout-compact'
+      : store.theme.layoutDensity === 'spacious'
+      ? 'layout-spacious'
+      : '';
+
+  const radiusClass =
+    store.theme.cardRadius === 'sharp'
+      ? 'radius-sharp'
+      : store.theme.cardRadius === 'pill'
+      ? 'radius-pill'
+      : '';
+
+  const roleLabel =
+    store.role === 'developer'
+      ? 'Modo Dev'
+      : store.role === 'trainer'
+      ? 'Modo Treinador'
+      : 'Modo Aluno';
+
   return (
-    <div className="min-h-screen bg-black text-white flex justify-center">
-      {/* Mobile-First App Shell — Strictly Black, White & Orange */}
-      <div className="w-full max-w-md min-h-screen bg-black border-x border-neutral-900 flex flex-col relative shadow-2xl">
+    <div
+      className={`min-h-screen bg-app-root text-white flex justify-center ${layoutClass} ${radiusClass}`}
+    >
+      {/* Mobile-First App Shell */}
+      <div className="w-full max-w-md min-h-screen bg-app-root border-x border-neutral-900 flex flex-col relative shadow-2xl">
         {/* Top App Brand Header */}
-        <header className="sticky top-0 z-30 px-4 py-3 bg-black/95 backdrop-blur-lg border-b border-neutral-900 space-y-2">
+        <header className="sticky top-0 z-30 px-4 py-3 bg-app-root/95 backdrop-blur-lg border-b border-neutral-900 space-y-2">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/20">
-                <Dumbbell className="w-4 h-4 text-black stroke-[2.5]" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-orange-500 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+                {store.theme.appLogoUrl ? (
+                  <img
+                    src={store.theme.appLogoUrl}
+                    alt={store.theme.appName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Dumbbell className="w-4 h-4 text-black stroke-[2.5]" />
+                )}
               </div>
-              <div>
-                <span className="text-sm font-black tracking-tight text-white block leading-none">
-                  CrossTraining <span className="text-orange-500">Coach</span>
+              <div className="min-w-0">
+                <span className="text-sm font-black tracking-tight text-white block leading-none truncate">
+                  {store.theme.appName}
                 </span>
-                <span className="text-[10px] text-neutral-400 font-medium flex items-center gap-1.5">
-                  {store.profile.gymName}
+                <span className="text-[10px] text-neutral-400 font-medium flex items-center gap-1.5 mt-0.5">
+                  <span className="truncate">{store.profile.gymName}</span>
                   {store.cloudStatus === 'synced' && (
-                    <span className="inline-flex items-center gap-0.5 text-orange-400 font-bold">
+                    <span className="inline-flex items-center gap-0.5 text-orange-400 font-bold shrink-0">
                       • <Cloud className="w-2.5 h-2.5" /> Nuvem
                     </span>
                   )}
@@ -134,22 +192,32 @@ export default function App() {
 
             <button
               type="button"
-              onClick={handleToggleRole}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all active:scale-95 ${
-                isTrainerMode
+              onClick={handleCycleRole}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all active:scale-95 shrink-0 ${
+                store.role === 'developer'
+                  ? 'bg-white text-black border-white'
+                  : store.role === 'trainer'
                   ? 'bg-orange-500 text-black border-orange-400'
                   : 'bg-neutral-950 text-white border-neutral-800 hover:border-orange-500'
               }`}
-              title="Alternar entre Modo Treinador e Modo Aluno"
+              title="Toque para alternar: Treinador → Aluno → Modo Dev"
             >
-              {isTrainerMode ? 'Modo Treinador' : 'Modo Aluno'}
+              {roleLabel}
             </button>
           </div>
 
-          {/* Active Student Indicator Strip */}
+          {/* Active Student Indicator Strip with Avatar */}
           <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+              {store.activeStudent.avatarUrl ? (
+                <img
+                  src={store.activeStudent.avatarUrl}
+                  alt={store.activeStudent.name}
+                  className="w-5 h-5 rounded-full object-cover border border-orange-500 shrink-0"
+                />
+              ) : (
+                <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+              )}
               <span className="text-[11px] text-neutral-400 shrink-0">Aluno ativo:</span>
               <span className="text-xs font-black text-white truncate">
                 {store.activeStudent.name}
@@ -182,6 +250,29 @@ export default function App() {
 
         {/* Main Active Tab Content */}
         <main className="flex-1 px-4 pt-4">
+          {activeTab === 'dev' && isDevMode && (
+            <DeveloperTab
+              trainers={store.trainers}
+              activeTrainer={store.activeTrainer}
+              students={store.students}
+              activeStudent={store.activeStudent}
+              gymName={store.profile.gymName}
+              theme={store.theme}
+              onSelectTrainer={store.setActiveTrainerId}
+              onAddTrainer={store.addTrainer}
+              onUpdateTrainer={store.updateTrainer}
+              onDeleteTrainer={store.deleteTrainer}
+              onSelectStudent={store.setActiveStudentId}
+              onAddStudent={store.addStudent}
+              onUpdateStudentAvatar={store.updateStudentAvatar}
+              onDeleteStudent={store.deleteStudent}
+              onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
+              onUpdateTheme={store.updateTheme}
+              onUpdateCustomAnatomy={store.updateCustomAnatomy}
+              onResetTheme={store.resetTheme}
+            />
+          )}
+
           {activeTab === 'trainer' && isTrainerMode && (
             <TrainerTab
               students={store.students}
@@ -217,6 +308,7 @@ export default function App() {
               isTrainerMode={isTrainerMode}
               activeStudentName={store.activeStudent.name}
               activeStudentGender={store.activeStudent.gender}
+              customAnatomy={store.theme.customAnatomy}
               enabledExerciseIds={enabledExerciseIds}
               onToggleExerciseForStudent={(ex) =>
                 store.toggleStudentExercise(store.activeStudent.id, ex)
@@ -250,6 +342,7 @@ export default function App() {
           {activeTab === 'progress' && (
             <ProgressTab
               student={store.activeStudent}
+              customAnatomy={store.theme.customAnatomy}
               sessions={store.activeStudentSessions}
               exercises={store.exercises}
               recovery={recovery}
@@ -267,21 +360,26 @@ export default function App() {
             <ProfileTab
               role={store.role}
               profile={store.profile}
+              activeTrainer={store.activeTrainer}
+              activeStudent={store.activeStudent}
               totalSessions={store.sessions.length}
               totalExercises={store.exercises.length}
               totalStudents={store.students.length}
-              onSetRole={(r) => {
-                store.setRole(r);
-                if (r === 'trainer') setActiveTab('trainer');
-              }}
+              onSetRole={handleSetRole}
               onUpdateProfile={store.updateProfile}
+              onUpdateTrainerAvatar={(url) =>
+                store.updateTrainer(store.activeTrainer.id, { avatarUrl: url })
+              }
+              onUpdateStudentAvatar={(url) =>
+                store.updateStudentAvatar(store.activeStudent.id, url)
+              }
               onResetDemoData={store.resetDemoData}
             />
           )}
         </main>
 
         {/* Bottom Navigation Bar */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-black/95 backdrop-blur-xl border-t border-neutral-900 px-2 pt-2 pb-safe">
+        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-app-root/95 backdrop-blur-xl border-t border-neutral-900 px-2 pt-2 pb-safe">
           <div
             className={`grid gap-1 ${
               navItems.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
@@ -320,6 +418,7 @@ export default function App() {
             isTrainerMode={isTrainerMode}
             activeStudentName={store.activeStudent.name}
             activeStudentGender={store.activeStudent.gender}
+            customAnatomy={store.theme.customAnatomy}
             isEnabledForStudent={enabledExerciseIds.has(selectedExercise.id)}
             onToggleForStudent={() =>
               store.toggleStudentExercise(store.activeStudent.id, selectedExercise)
@@ -347,7 +446,7 @@ export default function App() {
           <ShareStudentModal
             student={sharingStudent}
             gymName={store.profile.gymName}
-            trainerName={store.profile.name}
+            trainerName={store.activeTrainer.name}
             onClose={() => setSharingStudent(null)}
           />
         )}
@@ -358,6 +457,7 @@ export default function App() {
             studentId={runningWorkout.studentId}
             studentName={runningWorkout.studentName}
             studentGender={store.activeStudent.gender}
+            customAnatomy={store.theme.customAnatomy}
             planName={runningWorkout.planName}
             day={runningWorkout.day}
             exercises={store.exercises}

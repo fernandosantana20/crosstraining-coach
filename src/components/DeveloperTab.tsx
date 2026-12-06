@@ -1,0 +1,832 @@
+import React, { useState } from 'react';
+import {
+  Code2,
+  Users,
+  Palette,
+  UserPlus,
+  Camera,
+  Trash2,
+  RotateCcw,
+  Check,
+  Sparkles,
+  Layout,
+  Type,
+  Image as ImageIcon,
+} from 'lucide-react';
+import {
+  AppThemeConfig,
+  CustomAnatomyModels,
+  Student,
+  TrainerAccount,
+} from '../types';
+import { ImageEditorModal } from './ImageEditorModal';
+
+interface DeveloperTabProps {
+  trainers: TrainerAccount[];
+  activeTrainer: TrainerAccount;
+  students: Student[];
+  activeStudent: Student;
+  gymName: string;
+  theme: AppThemeConfig;
+  onSelectTrainer: (id: string) => void;
+  onAddTrainer: (t: Omit<TrainerAccount, 'id'>) => void;
+  onUpdateTrainer: (id: string, patch: Partial<TrainerAccount>) => void;
+  onDeleteTrainer: (id: string) => void;
+  onSelectStudent: (id: string) => void;
+  onAddStudent: (
+    s: Omit<
+      Student,
+      'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
+    >
+  ) => void;
+  onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
+  onDeleteStudent: (id: string) => void;
+  onUpdateGymName: (name: string) => void;
+  onUpdateTheme: (patch: Partial<AppThemeConfig>) => void;
+  onUpdateCustomAnatomy: (slot: keyof CustomAnatomyModels, url: string | undefined) => void;
+  onResetTheme: () => void;
+}
+
+type DevSection = 'users' | 'visual' | 'anatomy';
+
+const PALETTE_PRESETS = [
+  { name: 'Preto & Laranja (Padrão)', accent: '#FF6B00', bg: '#000000', surface: '#0A0A0A' },
+  { name: 'Preto & Vermelho Pro', accent: '#EF4444', bg: '#000000', surface: '#0C0A0A' },
+  { name: 'Preto & Verde Neon', accent: '#22C55E', bg: '#000000', surface: '#080C0A' },
+  { name: 'Preto & Dourado', accent: '#F59E0B', bg: '#000000', surface: '#0C0B08' },
+  { name: 'Obsidian & Azul', accent: '#3B82F6', bg: '#050810', surface: '#0B1120' },
+];
+
+const FONTS: AppThemeConfig['fontFamily'][] = [
+  'Inter',
+  'Montserrat',
+  'Space Grotesk',
+  'Oswald',
+  'Roboto',
+];
+
+export const DeveloperTab: React.FC<DeveloperTabProps> = ({
+  trainers,
+  activeTrainer,
+  students,
+  activeStudent,
+  gymName,
+  theme,
+  onSelectTrainer,
+  onAddTrainer,
+  onUpdateTrainer,
+  onDeleteTrainer,
+  onSelectStudent,
+  onAddStudent,
+  onUpdateStudentAvatar,
+  onDeleteStudent,
+  onUpdateGymName,
+  onUpdateTheme,
+  onUpdateCustomAnatomy,
+  onResetTheme,
+}) => {
+  const [section, setSection] = useState<DevSection>('users');
+
+  // Create user state (Trainer or Student)
+  const [userType, setUserType] = useState<'trainer' | 'student'>('student');
+  const [name, setName] = useState('');
+  const [specialty, setSpecialty] = useState('Personal Trainer');
+  const [cref, setCref] = useState('');
+  const [gender, setGender] = useState<'male' | 'female'>('male');
+  const [goal, setGoal] = useState<Student['goal']>('Hipertrofia');
+  const [level, setLevel] = useState<Student['level']>('Iniciante');
+  const [weight, setWeight] = useState('72');
+  const [notes, setNotes] = useState('');
+  const [pendingAvatar, setPendingAvatar] = useState<string | undefined>(undefined);
+
+  // Image Editor state
+  const [editorConfig, setEditorConfig] = useState<{
+    title: string;
+    initialUrl?: string;
+    shape: 'circle' | 'square' | 'portrait';
+    onDone: (dataUrl: string) => void;
+  } | null>(null);
+
+  const handleCreateUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    if (userType === 'trainer') {
+      onAddTrainer({
+        name: name.trim(),
+        specialty: specialty.trim() || 'Personal Trainer',
+        cref: cref.trim() || undefined,
+        avatarUrl: pendingAvatar,
+      });
+    } else {
+      onAddStudent({
+        name: name.trim(),
+        gender,
+        goal,
+        level,
+        bodyWeightKg: Math.max(30, parseFloat(weight) || 70),
+        notes: notes.trim(),
+        avatarUrl: pendingAvatar,
+      });
+    }
+    setName('');
+    setNotes('');
+    setCref('');
+    setPendingAvatar(undefined);
+  };
+
+  return (
+    <div className="space-y-4 pb-24">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
+            <Code2 className="w-5 h-5 text-orange-500" />
+            Modo Desenvolvedor
+          </h1>
+          <p className="text-xs text-neutral-400">
+            Controle total de usuários, visual, logo e modelos anatômicos
+          </p>
+        </div>
+      </div>
+
+      {/* Sub-Navigation */}
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+        {[
+          { id: 'users' as DevSection, label: 'Usuários', icon: Users },
+          { id: 'visual' as DevSection, label: 'Visual & Logo', icon: Palette },
+          { id: 'anatomy' as DevSection, label: 'Anatomia 3D', icon: ImageIcon },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSection(item.id)}
+              className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors ${
+                active ? 'bg-orange-500 text-black' : 'text-neutral-400 hover:text-white'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ================= SECTION 1: USERS (TRAINERS & STUDENTS) ================= */}
+      {section === 'users' && (
+        <div className="space-y-4">
+          {/* Create New User Card */}
+          <form
+            onSubmit={handleCreateUser}
+            className="p-4 rounded-3xl bg-neutral-950 border border-orange-500/40 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+                <UserPlus className="w-4 h-4" />
+                Criar Novo Usuário
+              </h2>
+              <div className="inline-flex p-0.5 rounded-xl bg-black border border-neutral-800">
+                <button
+                  type="button"
+                  onClick={() => setUserType('student')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black ${
+                    userType === 'student' ? 'bg-orange-500 text-black' : 'text-neutral-400'
+                  }`}
+                >
+                  Aluno
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserType('trainer')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black ${
+                    userType === 'trainer' ? 'bg-orange-500 text-black' : 'text-neutral-400'
+                  }`}
+                >
+                  Treinador
+                </button>
+              </div>
+            </div>
+
+            {/* Avatar Picker with Mini Image Editor */}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setEditorConfig({
+                    title: `Foto do Novo ${userType === 'trainer' ? 'Treinador' : 'Aluno'}`,
+                    initialUrl: pendingAvatar,
+                    shape: 'circle',
+                    onDone: (url) => {
+                      setPendingAvatar(url);
+                      setEditorConfig(null);
+                    },
+                  })
+                }
+                className="w-14 h-14 rounded-full bg-black border-2 border-dashed border-orange-500/60 hover:border-orange-500 flex items-center justify-center overflow-hidden shrink-0"
+              >
+                {pendingAvatar ? (
+                  <img src={pendingAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <Camera className="w-5 h-5 text-orange-500" />
+                )}
+              </button>
+              <div className="flex-1">
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={
+                    userType === 'trainer'
+                      ? 'Nome do Treinador (ex: Prof. Carlos)'
+                      : 'Nome do Aluno (ex: Ana Paula)'
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
+                />
+                <p className="text-[10px] text-neutral-500 mt-1">
+                  Toque na câmera ao lado para abrir o Mini Editor de Imagem
+                </p>
+              </div>
+            </div>
+
+            {userType === 'trainer' ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value)}
+                  placeholder="Especialidade"
+                  className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                />
+                <input
+                  type="text"
+                  value={cref}
+                  onChange={(e) => setCref(e.target.value)}
+                  placeholder="CREF (opcional)"
+                  className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value as 'male' | 'female')}
+                    className="px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+                  >
+                    <option value="male">Masculino</option>
+                    <option value="female">Feminino</option>
+                  </select>
+                  <select
+                    value={goal}
+                    onChange={(e) => setGoal(e.target.value as Student['goal'])}
+                    className="px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+                  >
+                    <option value="Hipertrofia">Hipertrofia</option>
+                    <option value="Definição">Definição</option>
+                    <option value="Força">Força</option>
+                    <option value="Emagrecimento">Emagrecimento</option>
+                    <option value="Condicionamento">Condicionamento</option>
+                  </select>
+                  <select
+                    value={level}
+                    onChange={(e) => setLevel(e.target.value as Student['level'])}
+                    className="px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+                  >
+                    <option value="Iniciante">Iniciante</option>
+                    <option value="Intermediário">Intermediário</option>
+                    <option value="Avançado">Avançado</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    placeholder="Peso (kg)"
+                    className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Observações / restrições..."
+                    className="col-span-2 px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+                  />
+                </div>
+              </>
+            )}
+
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black transition-colors"
+            >
+              Cadastrar {userType === 'trainer' ? 'Treinador' : 'Aluno'}
+            </button>
+          </form>
+
+          {/* Existing Trainers List */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">
+              Treinadores Cadastrados ({trainers.length})
+            </h3>
+            {trainers.map((t) => {
+              const isAct = t.id === activeTrainer.id;
+              return (
+                <div
+                  key={t.id}
+                  className={`p-3 rounded-2xl bg-neutral-950 border flex items-center justify-between gap-2.5 ${
+                    isAct ? 'border-orange-500' : 'border-neutral-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditorConfig({
+                          title: `Foto — ${t.name}`,
+                          initialUrl: t.avatarUrl,
+                          shape: 'circle',
+                          onDone: (url) => {
+                            onUpdateTrainer(t.id, { avatarUrl: url });
+                            setEditorConfig(null);
+                          },
+                        })
+                      }
+                      className="w-11 h-11 rounded-full bg-black border border-neutral-700 hover:border-orange-500 overflow-hidden flex items-center justify-center shrink-0 relative group"
+                      title="Editar foto no Mini Editor"
+                    >
+                      {t.avatarUrl ? (
+                        <img src={t.avatarUrl} alt={t.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-sm font-black text-orange-500">
+                          {t.name.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                        <Camera className="w-3.5 h-3.5 text-white" />
+                      </span>
+                    </button>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-white truncate">{t.name}</p>
+                      <p className="text-[10px] text-neutral-400 truncate">
+                        {t.specialty} {t.cref ? `• ${t.cref}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTrainer(t.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
+                        isAct
+                          ? 'bg-orange-500 text-black'
+                          : 'bg-neutral-900 text-white border border-neutral-800'
+                      }`}
+                    >
+                      {isAct ? 'Ativo' : 'Usar'}
+                    </button>
+                    {trainers.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteTrainer(t.id)}
+                        className="p-1.5 text-neutral-500 hover:text-orange-500"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Existing Students List */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">
+              Alunos Cadastrados ({students.length})
+            </h3>
+            {students.map((st) => {
+              const isAct = st.id === activeStudent.id;
+              return (
+                <div
+                  key={st.id}
+                  className={`p-3 rounded-2xl bg-neutral-950 border flex items-center justify-between gap-2.5 ${
+                    isAct ? 'border-orange-500' : 'border-neutral-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditorConfig({
+                          title: `Foto — ${st.name}`,
+                          initialUrl: st.avatarUrl,
+                          shape: 'circle',
+                          onDone: (url) => {
+                            onUpdateStudentAvatar(st.id, url);
+                            setEditorConfig(null);
+                          },
+                        })
+                      }
+                      className="w-11 h-11 rounded-full bg-black border border-neutral-700 hover:border-orange-500 overflow-hidden flex items-center justify-center shrink-0 relative group"
+                      title="Editar foto no Mini Editor"
+                    >
+                      {st.avatarUrl ? (
+                        <img src={st.avatarUrl} alt={st.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-sm font-black text-orange-500">
+                          {st.name.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                        <Camera className="w-3.5 h-3.5 text-white" />
+                      </span>
+                    </button>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-white truncate">{st.name}</p>
+                      <p className="text-[10px] text-neutral-400 truncate">
+                        {st.gender === 'female' ? 'Feminino' : 'Masculino'} • {st.goal} •{' '}
+                        {st.enabledExercises.length} exerc.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSelectStudent(st.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
+                        isAct
+                          ? 'bg-orange-500 text-black'
+                          : 'bg-neutral-900 text-white border border-neutral-800'
+                      }`}
+                    >
+                      {isAct ? 'Ativo' : 'Selecionar'}
+                    </button>
+                    {students.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteStudent(st.id)}
+                        className="p-1.5 text-neutral-500 hover:text-orange-500"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ================= SECTION 2: VISUAL, LOGO, COLORS, FONT & LAYOUT ================= */}
+      {section === 'visual' && (
+        <div className="space-y-4">
+          {/* App Name & Logo */}
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+            <h2 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4" />
+              Identidade & Logo do Aplicativo
+            </h2>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setEditorConfig({
+                    title: 'Editor de Logo do Aplicativo',
+                    initialUrl: theme.appLogoUrl,
+                    shape: 'square',
+                    onDone: (url) => {
+                      onUpdateTheme({ appLogoUrl: url });
+                      setEditorConfig(null);
+                    },
+                  })
+                }
+                className="w-16 h-16 rounded-2xl bg-black border-2 border-dashed border-orange-500/60 hover:border-orange-500 flex items-center justify-center overflow-hidden shrink-0"
+              >
+                {theme.appLogoUrl ? (
+                  <img src={theme.appLogoUrl} alt="Logo" className="w-full h-full object-cover" />
+                ) : (
+                  <Camera className="w-6 h-6 text-orange-500" />
+                )}
+              </button>
+              <div className="flex-1 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditorConfig({
+                      title: 'Editor de Logo do Aplicativo',
+                      initialUrl: theme.appLogoUrl,
+                      shape: 'square',
+                      onDone: (url) => {
+                        onUpdateTheme({ appLogoUrl: url });
+                        setEditorConfig(null);
+                      },
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-orange-500 text-black text-xs font-black"
+                >
+                  {theme.appLogoUrl ? 'Editar Logo' : 'Subir Logo do App'}
+                </button>
+                {theme.appLogoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateTheme({ appLogoUrl: undefined })}
+                    className="ml-2 text-[11px] text-neutral-400 hover:text-white"
+                  >
+                    Remover
+                  </button>
+                )}
+                <p className="text-[10px] text-neutral-500">
+                  Abre o Mini Editor para ajustar zoom, rotação e cor
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400">Nome do Aplicativo</label>
+                <input
+                  type="text"
+                  value={theme.appName}
+                  onChange={(e) => onUpdateTheme({ appName: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400">Nome da Academia</label>
+                <input
+                  type="text"
+                  value={gymName}
+                  onChange={(e) => onUpdateGymName(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Color Palette */}
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+            <h2 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+              <Palette className="w-4 h-4" />
+              Paleta de Cores (Ao Vivo)
+            </h2>
+
+            <div className="flex flex-wrap gap-1.5">
+              {PALETTE_PRESETS.map((p) => {
+                const active = theme.accentColor.toLowerCase() === p.accent.toLowerCase();
+                return (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() =>
+                      onUpdateTheme({
+                        accentColor: p.accent,
+                        backgroundColor: p.bg,
+                        surfaceColor: p.surface,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold ${
+                      active
+                        ? 'bg-white text-black border-white'
+                        : 'bg-black text-neutral-300 border-neutral-800'
+                    }`}
+                  >
+                    <span
+                      className="w-3 h-3 rounded-full border border-white/20"
+                      style={{ backgroundColor: p.accent }}
+                    />
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <label className="p-2.5 rounded-xl bg-black border border-neutral-800 flex flex-col items-center gap-1.5 cursor-pointer">
+                <span className="text-[10px] font-bold text-neutral-400">Cor Destaque</span>
+                <input
+                  type="color"
+                  value={theme.accentColor}
+                  onChange={(e) => onUpdateTheme({ accentColor: e.target.value })}
+                  className="w-10 h-7 bg-transparent border-0 cursor-pointer"
+                />
+                <span className="text-[10px] font-mono text-white">{theme.accentColor}</span>
+              </label>
+
+              <label className="p-2.5 rounded-xl bg-black border border-neutral-800 flex flex-col items-center gap-1.5 cursor-pointer">
+                <span className="text-[10px] font-bold text-neutral-400">Cor Fundo</span>
+                <input
+                  type="color"
+                  value={theme.backgroundColor}
+                  onChange={(e) => onUpdateTheme({ backgroundColor: e.target.value })}
+                  className="w-10 h-7 bg-transparent border-0 cursor-pointer"
+                />
+                <span className="text-[10px] font-mono text-white">{theme.backgroundColor}</span>
+              </label>
+
+              <label className="p-2.5 rounded-xl bg-black border border-neutral-800 flex flex-col items-center gap-1.5 cursor-pointer">
+                <span className="text-[10px] font-bold text-neutral-400">Superfície</span>
+                <input
+                  type="color"
+                  value={theme.surfaceColor}
+                  onChange={(e) => onUpdateTheme({ surfaceColor: e.target.value })}
+                  className="w-10 h-7 bg-transparent border-0 cursor-pointer"
+                />
+                <span className="text-[10px] font-mono text-white">{theme.surfaceColor}</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Font & Layout */}
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+            <h2 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+              <Type className="w-4 h-4" />
+              Fonte & Layout
+            </h2>
+
+            <div>
+              <p className="text-[11px] font-bold text-neutral-400 mb-1.5">Família Tipográfica</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {FONTS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => onUpdateTheme({ fontFamily: f })}
+                    style={{ fontFamily: `'${f}', sans-serif` }}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-between ${
+                      theme.fontFamily === f
+                        ? 'bg-orange-500 text-black border-orange-500'
+                        : 'bg-black text-white border-neutral-800'
+                    }`}
+                  >
+                    <span>{f}</span>
+                    {theme.fontFamily === f && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <p className="text-[11px] font-bold text-neutral-400 mb-1.5 flex items-center gap-1">
+                  <Layout className="w-3 h-3" /> Espaçamento
+                </p>
+                <div className="grid grid-cols-3 gap-1">
+                  {(['compact', 'normal', 'spacious'] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => onUpdateTheme({ layoutDensity: d })}
+                      className={`py-1.5 rounded-lg text-[10px] font-black border ${
+                        theme.layoutDensity === d
+                          ? 'bg-orange-500 text-black border-orange-500'
+                          : 'bg-black text-neutral-400 border-neutral-800'
+                      }`}
+                    >
+                      {d === 'compact' ? 'Comp.' : d === 'normal' ? 'Padrão' : 'Amplo'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-bold text-neutral-400 mb-1.5">Bordas dos Cards</p>
+                <div className="grid grid-cols-3 gap-1">
+                  {(['sharp', 'rounded', 'pill'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => onUpdateTheme({ cardRadius: r })}
+                      className={`py-1.5 rounded-lg text-[10px] font-black border ${
+                        theme.cardRadius === r
+                          ? 'bg-orange-500 text-black border-orange-500'
+                          : 'bg-black text-neutral-400 border-neutral-800'
+                      }`}
+                    >
+                      {r === 'sharp' ? 'Reto' : r === 'rounded' ? 'Médio' : 'Curvo'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onResetTheme}
+              className="w-full py-2.5 rounded-xl bg-black hover:bg-neutral-900 border border-neutral-800 text-xs font-bold text-neutral-400 hover:text-white flex items-center justify-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Restaurar Visual Padrão (Preto, Branco & Laranja)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================= SECTION 3: CUSTOM 3D ANATOMY FIGURES ================= */}
+      {section === 'anatomy' && (
+        <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+          <div>
+            <h2 className="text-xs font-black uppercase tracking-wider text-orange-400">
+              Substituir Modelos de Figuras Anatômicas
+            </h2>
+            <p className="text-[11px] text-neutral-400 mt-0.5">
+              Envie suas próprias figuras Masculina/Feminina (Frente e Costas) e ajuste tamanho, rotação e cor no Mini Editor.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                {
+                  slot: 'maleFront' as const,
+                  label: 'Masculino — Frente',
+                  defaultSrc: '/anatomy/male-front.png',
+                },
+                {
+                  slot: 'maleBack' as const,
+                  label: 'Masculino — Costas',
+                  defaultSrc: '/anatomy/male-back.png',
+                },
+                {
+                  slot: 'femaleFront' as const,
+                  label: 'Feminino — Frente',
+                  defaultSrc: '/anatomy/female-front.png',
+                },
+                {
+                  slot: 'femaleBack' as const,
+                  label: 'Feminino — Costas',
+                  defaultSrc: '/anatomy/female-back.png',
+                },
+              ]
+            ).map((item) => {
+              const customSrc = theme.customAnatomy[item.slot];
+              const previewSrc = customSrc || item.defaultSrc;
+              return (
+                <div
+                  key={item.slot}
+                  className="p-3 rounded-2xl bg-black border border-neutral-800 flex flex-col items-center gap-2"
+                >
+                  <span className="text-[10px] font-black text-white text-center">
+                    {item.label}
+                  </span>
+                  <div className="w-24 h-40 rounded-xl bg-neutral-950 border border-neutral-800 overflow-hidden flex items-center justify-center">
+                    <img
+                      src={previewSrc}
+                      alt={item.label}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1 w-full">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditorConfig({
+                          title: `Modelo: ${item.label}`,
+                          initialUrl: previewSrc,
+                          shape: 'portrait',
+                          onDone: (url) => {
+                            onUpdateCustomAnatomy(item.slot, url);
+                            setEditorConfig(null);
+                          },
+                        })
+                      }
+                      className="flex-1 py-1.5 rounded-lg bg-orange-500 text-black text-[10px] font-black"
+                    >
+                      Editar / Subir
+                    </button>
+                    {customSrc && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateCustomAnatomy(item.slot, undefined)}
+                        className="p-1.5 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white"
+                        title="Restaurar original"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Mini Image Editor Modal */}
+      {editorConfig && (
+        <ImageEditorModal
+          title={editorConfig.title}
+          initialImageUrl={editorConfig.initialUrl}
+          shape={editorConfig.shape}
+          onSave={editorConfig.onDone}
+          onClose={() => setEditorConfig(null)}
+        />
+      )}
+    </div>
+  );
+};

@@ -1,29 +1,48 @@
 import React, { useState } from 'react';
-import { User, Dumbbell, RotateCcw, Smartphone, CheckCircle2, Shield } from 'lucide-react';
-import { AppRole, UserProfile } from '../types';
+import {
+  User,
+  Dumbbell,
+  RotateCcw,
+  Smartphone,
+  CheckCircle2,
+  Shield,
+  Camera,
+  Code2,
+} from 'lucide-react';
+import { AppRole, Student, TrainerAccount, UserProfile } from '../types';
+import { ImageEditorModal } from './ImageEditorModal';
 
 interface ProfileTabProps {
   role: AppRole;
   profile: UserProfile;
+  activeTrainer: TrainerAccount;
+  activeStudent: Student;
   totalSessions: number;
   totalExercises: number;
   totalStudents: number;
   onSetRole: (r: AppRole) => void;
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
+  onUpdateTrainerAvatar: (url: string) => void;
+  onUpdateStudentAvatar: (url: string) => void;
   onResetDemoData: () => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
   role,
   profile,
+  activeTrainer,
+  activeStudent,
   totalSessions,
   totalExercises,
   totalStudents,
   onSetRole,
   onUpdateProfile,
+  onUpdateTrainerAvatar,
+  onUpdateStudentAvatar,
   onResetDemoData,
 }) => {
   const [savedNotice, setSavedNotice] = useState(false);
+  const [editingTarget, setEditingTarget] = useState<'trainer' | 'student' | null>(null);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,10 +54,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     <div className="space-y-4 pb-24">
       <div>
         <h1 className="text-xl font-black text-white tracking-tight">Configurações & Perfil</h1>
-        <p className="text-xs text-neutral-400">Alterne entre Modo Treinador e Modo Aluno</p>
+        <p className="text-xs text-neutral-400">
+          Fotos com Mini Editor de Imagem e alternância de modos
+        </p>
       </div>
 
-      {/* Role Switcher Card */}
+      {/* 3-Mode Role Switcher Card: Treinador | Aluno | Desenvolvedor */}
       <div className="p-4 rounded-3xl bg-neutral-950 border border-orange-500/40 space-y-3">
         <div className="flex items-center gap-2">
           <Shield className="w-4 h-4 text-orange-500" />
@@ -46,67 +67,158 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             Modo de Uso do Aplicativo
           </h2>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => onSetRole('trainer')}
-            className={`p-3 rounded-2xl border text-left transition-all ${
+            className={`p-2.5 rounded-2xl border text-left transition-all ${
               role === 'trainer'
                 ? 'bg-orange-500 text-black border-orange-400'
                 : 'bg-black text-white border-neutral-800'
             }`}
           >
-            <p className="text-xs font-black">Modo Treinador</p>
+            <p className="text-xs font-black">Treinador</p>
             <p
-              className={`text-[10px] mt-0.5 ${
+              className={`text-[10px] mt-0.5 leading-tight ${
                 role === 'trainer' ? 'text-black/75' : 'text-neutral-400'
               }`}
             >
-              Escolher aluno e habilitar exercícios
+              Gerir alunos e treinos
             </p>
           </button>
+
           <button
             type="button"
             onClick={() => onSetRole('student')}
-            className={`p-3 rounded-2xl border text-left transition-all ${
+            className={`p-2.5 rounded-2xl border text-left transition-all ${
               role === 'student'
                 ? 'bg-orange-500 text-black border-orange-400'
                 : 'bg-black text-white border-neutral-800'
             }`}
           >
-            <p className="text-xs font-black">Modo Aluno</p>
+            <p className="text-xs font-black">Aluno</p>
             <p
-              className={`text-[10px] mt-0.5 ${
+              className={`text-[10px] mt-0.5 leading-tight ${
                 role === 'student' ? 'text-black/75' : 'text-neutral-400'
               }`}
             >
-              Apenas executar o treino habilitado
+              Executar treino ativo
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSetRole('developer')}
+            className={`p-2.5 rounded-2xl border text-left transition-all ${
+              role === 'developer'
+                ? 'bg-orange-500 text-black border-orange-400'
+                : 'bg-black text-white border-neutral-800 hover:border-orange-500/50'
+            }`}
+          >
+            <p className="text-xs font-black flex items-center gap-1">
+              <Code2 className="w-3.5 h-3.5" /> Dev
+            </p>
+            <p
+              className={`text-[10px] mt-0.5 leading-tight ${
+                role === 'developer' ? 'text-black/75' : 'text-neutral-400'
+              }`}
+            >
+              Cores, fonte, logo, 3D
             </p>
           </button>
         </div>
       </div>
 
-      {/* Hero Summary */}
-      <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 flex items-center gap-3.5">
-        <div className="w-14 h-14 rounded-2xl bg-orange-500 flex items-center justify-center text-black shrink-0">
-          <User className="w-7 h-7" />
+      {/* Trainer & Student Profile Photos with Mini Image Editor */}
+      <div className="grid grid-cols-2 gap-3">
+        {/* Trainer Profile Photo Card */}
+        <div className="p-3.5 rounded-3xl bg-neutral-950 border border-neutral-800 flex flex-col items-center text-center gap-2">
+          <span className="text-[10px] font-black uppercase tracking-wider text-orange-400">
+            Foto do Treinador
+          </span>
+          <button
+            type="button"
+            onClick={() => setEditingTarget('trainer')}
+            className="w-20 h-20 rounded-full bg-black border-2 border-orange-500 overflow-hidden flex items-center justify-center relative group"
+          >
+            {activeTrainer.avatarUrl ? (
+              <img
+                src={activeTrainer.avatarUrl}
+                alt={activeTrainer.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <User className="w-8 h-8 text-orange-500" />
+            )}
+            <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+              <Camera className="w-5 h-5 text-white" />
+            </span>
+          </button>
+          <p className="text-xs font-black text-white truncate max-w-full">
+            {activeTrainer.name}
+          </p>
+          <button
+            type="button"
+            onClick={() => setEditingTarget('trainer')}
+            className="w-full py-1.5 rounded-xl bg-orange-500 text-black text-[11px] font-black flex items-center justify-center gap-1"
+          >
+            <Camera className="w-3 h-3" />
+            Editar Foto
+          </button>
         </div>
-        <div className="min-w-0">
-          <h2 className="text-base font-black text-white truncate">{profile.name}</h2>
-          <p className="text-xs text-orange-400 truncate font-semibold">{profile.gymName}</p>
-          <div className="flex items-center gap-2.5 mt-1.5 text-[11px] text-neutral-400">
-            <span>
-              <strong className="text-white">{totalStudents}</strong> alunos
+
+        {/* Active Student Profile Photo Card */}
+        <div className="p-3.5 rounded-3xl bg-neutral-950 border border-neutral-800 flex flex-col items-center text-center gap-2">
+          <span className="text-[10px] font-black uppercase tracking-wider text-white">
+            Foto do Aluno
+          </span>
+          <button
+            type="button"
+            onClick={() => setEditingTarget('student')}
+            className="w-20 h-20 rounded-full bg-black border-2 border-white/70 overflow-hidden flex items-center justify-center relative group"
+          >
+            {activeStudent.avatarUrl ? (
+              <img
+                src={activeStudent.avatarUrl}
+                alt={activeStudent.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-2xl font-black text-orange-500">
+                {activeStudent.name.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+              <Camera className="w-5 h-5 text-white" />
             </span>
-            <span>•</span>
-            <span>
-              <strong className="text-white">{totalSessions}</strong> treinos
-            </span>
-            <span>•</span>
-            <span>
-              <strong className="text-white">{totalExercises}</strong> exerc.
-            </span>
-          </div>
+          </button>
+          <p className="text-xs font-black text-white truncate max-w-full">
+            {activeStudent.name}
+          </p>
+          <button
+            type="button"
+            onClick={() => setEditingTarget('student')}
+            className="w-full py-1.5 rounded-xl bg-white text-black text-[11px] font-black flex items-center justify-center gap-1"
+          >
+            <Camera className="w-3 h-3" />
+            Editar Foto
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Strip */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
+          <p className="text-base font-black text-white">{totalStudents}</p>
+          <p className="text-[10px] text-neutral-400">Alunos</p>
+        </div>
+        <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
+          <p className="text-base font-black text-orange-400">{totalSessions}</p>
+          <p className="text-[10px] text-neutral-400">Treinos</p>
+        </div>
+        <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
+          <p className="text-base font-black text-white">{totalExercises}</p>
+          <p className="text-[10px] text-neutral-400">Exercícios</p>
         </div>
       </div>
 
@@ -116,7 +228,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3"
       >
         <div>
-          <label className="text-xs font-bold text-neutral-400">Nome do Treinador / Usuário</label>
+          <label className="text-xs font-bold text-neutral-400">Nome do Treinador</label>
           <input
             type="text"
             value={profile.name}
@@ -175,8 +287,29 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
       <div className="text-center pt-2 flex items-center justify-center gap-1.5 text-[11px] text-neutral-600">
         <Dumbbell className="w-3.5 h-3.5 text-orange-500" />
-        CrossTraining Coach • Preto, Branco & Laranja
+        CrossTraining Coach • Studio Edition
       </div>
+
+      {/* Mini Image Editor Modal inside Profile */}
+      {editingTarget && (
+        <ImageEditorModal
+          title={
+            editingTarget === 'trainer'
+              ? `Mini Editor — Foto de ${activeTrainer.name}`
+              : `Mini Editor — Foto de ${activeStudent.name}`
+          }
+          initialImageUrl={
+            editingTarget === 'trainer' ? activeTrainer.avatarUrl : activeStudent.avatarUrl
+          }
+          shape="circle"
+          onSave={(url) => {
+            if (editingTarget === 'trainer') onUpdateTrainerAvatar(url);
+            else onUpdateStudentAvatar(url);
+            setEditingTarget(null);
+          }}
+          onClose={() => setEditingTarget(null)}
+        />
+      )}
     </div>
   );
 };

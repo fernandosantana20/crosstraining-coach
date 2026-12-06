@@ -148,10 +148,38 @@ export interface InjuryRecord {
 
 export type AnatomyGender = 'male' | 'female';
 
+export interface TrainerAccount {
+  id: string;
+  name: string;
+  specialty: string;
+  cref?: string;
+  avatarUrl?: string;
+}
+
+export interface CustomAnatomyModels {
+  maleFront?: string;
+  maleBack?: string;
+  femaleFront?: string;
+  femaleBack?: string;
+}
+
+export interface AppThemeConfig {
+  appName: string;
+  appLogoUrl?: string;
+  accentColor: string;
+  backgroundColor: string;
+  surfaceColor: string;
+  fontFamily: 'Inter' | 'Montserrat' | 'Space Grotesk' | 'Oswald' | 'Roboto';
+  layoutDensity: 'compact' | 'normal' | 'spacious';
+  cardRadius: 'sharp' | 'rounded' | 'pill';
+  customAnatomy: CustomAnatomyModels;
+}
+
 export interface Student {
   id: string;
   name: string;
   gender: AnatomyGender;
+  avatarUrl?: string;
   goal: 'Hipertrofia' | 'Força' | 'Emagrecimento' | 'Condicionamento' | 'Definição';
   level: 'Iniciante' | 'Intermediário' | 'Avançado';
   notes: string;
@@ -170,5 +198,5 @@ export interface UserProfile {
   weeklyGoalDays: number;
 }
 
-export type AppRole = 'trainer' | 'student';
-export type AppTab = 'trainer' | 'exercises' | 'workouts' | 'progress' | 'profile';
+export type AppRole = 'trainer' | 'student' | 'developer';
+export type AppTab = 'dev' | 'trainer' | 'exercises' | 'workouts' | 'progress' | 'profile';
