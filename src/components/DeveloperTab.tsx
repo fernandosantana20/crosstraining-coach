@@ -15,6 +15,7 @@ import {
   Lock,
   KeyRound,
   Pencil,
+  Eye,
 } from 'lucide-react';
 import {
   AppThemeConfig,
@@ -60,6 +61,7 @@ interface DeveloperTabProps {
   onUpdateTheme: (patch: Partial<AppThemeConfig>) => void;
   onUpdateCustomAnatomy: (slot: keyof CustomAnatomyModels, url: string | undefined) => void;
   onResetTheme: () => void;
+  onPreviewStudent?: (studentId: string) => void;
 }
 
 type DevSection = 'users' | 'visual' | 'anatomy';
@@ -109,6 +111,7 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onUpdateTheme,
   onUpdateCustomAnatomy,
   onResetTheme,
+  onPreviewStudent,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
   const [devUserEdit, setDevUserEdit] = useState(devUsername);
@@ -620,6 +623,16 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    {onPreviewStudent && (
+                      <button
+                        type="button"
+                        onClick={() => onPreviewStudent(st.id)}
+                        className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white hover:border-orange-500 hover:text-orange-400"
+                        title="Ver tela exata deste aluno"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEditingStudent(st)}

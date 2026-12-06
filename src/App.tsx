@@ -11,6 +11,8 @@ import {
   Code2,
   Building2,
   LogOut,
+  Eye,
+  ArrowLeft,
 } from 'lucide-react';
 import { AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
@@ -31,6 +33,7 @@ import { ShareStudentModal } from './components/ShareStudentModal';
 export default function App() {
   const store = useAppStore();
   const [activeTab, setActiveTab] = useState<AppTab>('workouts');
+  const [previewAsStudent, setPreviewAsStudent] = useState(false);
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [sharingStudent, setSharingStudent] = useState<Student | null>(null);
@@ -43,6 +46,7 @@ export default function App() {
 
   // Set default landing tab whenever authSession changes
   useEffect(() => {
+    setPreviewAsStudent(false);
     if (!store.authSession) return;
     if (store.authSession.role === 'developer') setActiveTab('dev');
     else if (store.authSession.role === 'owner') setActiveTab('owner');
@@ -102,10 +106,26 @@ export default function App() {
     );
   }
 
-  const isDevMode = store.role === 'developer';
-  const isOwnerMode = store.role === 'owner' || isDevMode;
-  const isTrainerMode = store.role === 'trainer' || isOwnerMode;
-  const isStudentMode = store.role === 'student';
+  const canPreviewStudent = store.role === 'developer' || store.role === 'owner';
+  const isPreviewingStudent = previewAsStudent && canPreviewStudent;
+  const effectiveRole = isPreviewingStudent ? 'student' : store.role;
+
+  const isDevMode = effectiveRole === 'developer';
+  const isOwnerMode = effectiveRole === 'owner' || isDevMode;
+  const isTrainerMode = effectiveRole === 'trainer' || isOwnerMode;
+  const isStudentMode = effectiveRole === 'student';
+
+  const handleEnterStudentPreview = (studentId?: string) => {
+    if (!canPreviewStudent) return;
+    if (studentId) store.setActiveStudentId(studentId);
+    setPreviewAsStudent(true);
+    setActiveTab('workouts');
+  };
+
+  const handleExitStudentPreview = () => {
+    setPreviewAsStudent(false);
+    setActiveTab(store.role === 'developer' ? 'dev' : 'owner');
+  };
 
   const handleOpenExercise = (ex: Exercise) => {
     store.markExerciseRecent(ex.id);
@@ -157,7 +177,7 @@ export default function App() {
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
         { id: 'profile', label: 'Perfil', icon: User },
       ]
-    : store.role === 'owner'
+    : effectiveRole === 'owner'
     ? [
         { id: 'owner', label: 'Gestão', icon: Building2 },
         { id: 'trainer', label: 'Treinador', icon: Users },
@@ -165,7 +185,7 @@ export default function App() {
         { id: 'progress', label: 'Evolução', icon: BarChart3 },
         { id: 'profile', label: 'Perfil', icon: User },
       ]
-    : store.role === 'trainer'
+    : effectiveRole === 'trainer'
     ? [
         { id: 'trainer', label: 'Treinador', icon: Users },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
@@ -180,14 +200,15 @@ export default function App() {
         { id: 'profile', label: 'Perfil', icon: User },
       ];
 
-  const roleLabel =
-    store.role === 'developer'
-      ? 'Dev'
-      : store.role === 'owner'
-      ? 'Gestor'
-      : store.role === 'trainer'
-      ? 'Treinador'
-      : 'Aluno';
+  const roleLabel = isPreviewingStudent
+    ? 'Prévia Aluno'
+    : store.role === 'developer'
+    ? 'Dev'
+    : store.role === 'owner'
+    ? 'Gestor'
+    : store.role === 'trainer'
+    ? 'Treinador'
+    : 'Aluno';
 
   return (
     <div
@@ -239,9 +260,38 @@ export default function App() {
             </div>
           </div>
 
+          {/* Student Preview Banner — Shown when Dev/Owner previews exact Student UI */}
+          {isPreviewingStudent && store.activeStudent && (
+            <div className="p-2 rounded-xl bg-orange-500 text-black flex items-center justify-between gap-2 shadow-lg">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[10px] font-black uppercase shrink-0">Aluno:</span>
+                <select
+                  value={store.activeStudent.id}
+                  onChange={(e) => store.setActiveStudentId(e.target.value)}
+                  className="bg-black/15 text-black font-black text-[11px] rounded-lg px-2 py-0.5 truncate max-w-[145px] focus:outline-none"
+                >
+                  {store.students.map((st) => (
+                    <option key={st.id} value={st.id} className="text-black bg-white">
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={handleExitStudentPreview}
+                className="px-2.5 py-1 rounded-lg bg-black text-white text-[10px] font-black flex items-center gap-1 shrink-0 hover:bg-neutral-900"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                Voltar ({store.role === 'developer' ? 'Dev' : 'Gestão'})
+              </button>
+            </div>
+          )}
+
           {/* Active Student Strip — Shown to Staff (Owner/Trainer/Dev) to see who they are coaching */}
           {!isStudentMode && store.activeStudent && (
-            <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800">
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800 gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 {store.activeStudent.avatarUrl ? (
                   <img
@@ -257,15 +307,28 @@ export default function App() {
                   {store.activeStudent.name}
                 </span>
               </div>
-              {activeTab !== 'trainer' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('trainer')}
-                  className="text-[11px] font-bold text-orange-400 hover:underline shrink-0 ml-2"
-                >
-                  Trocar
-                </button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {canPreviewStudent && (
+                  <button
+                    type="button"
+                    onClick={() => handleEnterStudentPreview(store.activeStudent.id)}
+                    className="px-2 py-0.5 rounded-lg bg-orange-500/15 border border-orange-500/40 text-orange-400 hover:bg-orange-500 hover:text-black text-[10px] font-black flex items-center gap-1 transition-colors"
+                    title="Visualizar exatamente a tela deste aluno"
+                  >
+                    <Eye className="w-3 h-3" />
+                    Ver tela
+                  </button>
+                )}
+                {activeTab !== 'trainer' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('trainer')}
+                    className="text-[11px] font-bold text-neutral-400 hover:text-white shrink-0"
+                  >
+                    Trocar
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -315,6 +378,7 @@ export default function App() {
               onUpdateTheme={store.updateTheme}
               onUpdateCustomAnatomy={store.updateCustomAnatomy}
               onResetTheme={store.resetTheme}
+              onPreviewStudent={handleEnterStudentPreview}
             />
           )}
 
@@ -349,6 +413,7 @@ export default function App() {
               onMarkChargePaid={store.markChargePaid}
               onGenerateNextStudentCharge={store.generateNextStudentCharge}
               onUpdateStudentMembershipSettings={store.updateStudentMembershipSettings}
+              onPreviewStudent={handleEnterStudentPreview}
             />
           )}
 
@@ -410,6 +475,8 @@ export default function App() {
               plans={store.plans}
               activePlan={store.activePlan}
               activeStudent={store.activeStudent}
+              sessions={store.activeStudentSessions}
+              membershipPlans={store.membershipPlans}
               exercises={store.exercises}
               onSelectPlan={store.setActivePlanId}
               onStartWorkout={(planName, day) =>
@@ -444,8 +511,10 @@ export default function App() {
 
           {activeTab === 'profile' && (
             <ProfileTab
-              role={store.role}
-              displayName={store.authSession.displayName}
+              role={effectiveRole}
+              displayName={
+                isPreviewingStudent ? store.activeStudent.name : store.authSession.displayName
+              }
               profile={store.profile}
               activeTrainer={store.activeTrainer}
               activeStudent={store.activeStudent}

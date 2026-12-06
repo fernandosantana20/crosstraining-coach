@@ -12,13 +12,26 @@ import {
   Dumbbell,
   X,
   UserCheck,
+  AlertTriangle,
+  CreditCard,
 } from 'lucide-react';
-import { Exercise, MuscleGroup, Student, WorkoutDay, WorkoutPlan } from '../types';
+import {
+  Exercise,
+  MembershipPlan,
+  MuscleGroup,
+  Student,
+  WorkoutDay,
+  WorkoutPlan,
+  WorkoutSession,
+} from '../types';
+import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
 
 interface WorkoutsTabProps {
   plans: WorkoutPlan[];
   activePlan: WorkoutPlan;
   activeStudent: Student;
+  sessions: WorkoutSession[];
+  membershipPlans: MembershipPlan[];
   exercises: Exercise[];
   onSelectPlan: (planId: string) => void;
   onStartWorkout: (planName: string, day: WorkoutDay) => void;
@@ -30,6 +43,8 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   plans,
   activePlan,
   activeStudent,
+  sessions,
+  membershipPlans,
   exercises,
   onSelectPlan,
   onStartWorkout,
@@ -117,16 +132,48 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
     });
   };
 
+  // Compute current week (Mon-Sun) training check-ins for the student
+  const weekDays = (() => {
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=Sun..6=Sat
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(now.getDate() + mondayOffset);
+    const labels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const trainedDates = new Set(
+      sessions.map((s) => new Date(s.dateISO).toISOString().slice(0, 10))
+    );
+    const todayKey = now.toISOString().slice(0, 10);
+    return labels.map((label, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      return {
+        label,
+        key,
+        trained: trainedDates.has(key),
+        isToday: key === todayKey,
+      };
+    });
+  })();
+  const trainedThisWeek = weekDays.filter((d) => d.trained).length;
+
+  const membership = activeStudent.membership;
+  const activeMembershipPlan = membership
+    ? getPlanById(membershipPlans, membership.planId)
+    : null;
+
   return (
-    <div className="space-y-5 pb-24">
+    <div className="space-y-4 pb-24">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-black text-white tracking-tight">
-            Fichas de Treino
+            Meu Treino
           </h1>
           <p className="text-xs text-neutral-400">
-            Treino habilitado para {activeStudent.name} e modelos prontos
+            Ficha prescrita para {activeStudent.name} • {activeStudent.goal}
           </p>
         </div>
         <button
@@ -137,6 +184,84 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
           <Plus className="w-3.5 h-3.5" />
           Criar Ficha
         </button>
+      </div>
+
+      {/* Membership Status Alert (when pending / overdue / paused) */}
+      {membership && activeMembershipPlan && membership.status !== 'ativa' && (
+        <div
+          className={`p-3.5 rounded-2xl border flex items-start gap-2.5 ${
+            membership.status === 'atrasada' || membership.status === 'cancelada'
+              ? 'bg-red-500/10 border-red-500/40 text-red-200'
+              : 'bg-orange-500/10 border-orange-500/40 text-orange-200'
+          }`}
+        >
+          <AlertTriangle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              membership.status === 'atrasada' || membership.status === 'cancelada'
+                ? 'text-red-400'
+                : 'text-orange-400'
+            }`}
+          />
+          <div className="min-w-0 text-[11px] leading-relaxed">
+            <p className="font-black text-white">
+              {membership.status === 'atrasada'
+                ? 'Cobrança do plano em atraso'
+                : membership.status === 'trancada'
+                ? 'Matrícula temporariamente trancada'
+                : membership.status === 'cancelada'
+                ? 'Matrícula cancelada'
+                : 'Pagamento do ciclo pendente'}
+            </p>
+            <p className="text-neutral-300 mt-0.5">
+              Plano <strong>{activeMembershipPlan.name}</strong> ({formatBRL(membership.priceBRL)} •{' '}
+              {activeMembershipPlan.recurrenceLabel}) — Próximo vencimento:{' '}
+              <strong>{formatDateBR(membership.nextBillingDateISO)}</strong>. Procure a recepção para regularizar.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Weekly Frequency Strip (Seg-Dom) + Active Plan Chip */}
+      <div className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-black text-white flex items-center gap-1.5">
+            <Flame className="w-3.5 h-3.5 text-orange-500" />
+            Frequência da Semana ({trainedThisWeek}/7 dias)
+          </span>
+          {membership && activeMembershipPlan && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black border border-neutral-800 text-[10px] font-bold text-neutral-300">
+              <CreditCard className="w-3 h-3 text-orange-500" />
+              {activeMembershipPlan.name}
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {weekDays.map((d) => (
+            <div
+              key={d.key}
+              className={`py-1.5 rounded-xl text-center border transition-all ${
+                d.trained
+                  ? 'bg-orange-500 border-orange-400 text-black'
+                  : d.isToday
+                  ? 'bg-black border-orange-500/60 text-white'
+                  : 'bg-black border-neutral-900 text-neutral-500'
+              }`}
+            >
+              <p className="text-[9px] font-black uppercase">{d.label}</p>
+              <div className="mt-0.5 flex justify-center">
+                {d.trained ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-black" />
+                ) : (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full my-1 ${
+                      d.isToday ? 'bg-orange-500' : 'bg-neutral-800'
+                    }`}
+                  />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Student's Personalized Workout Card (Enabled by Trainer) */}

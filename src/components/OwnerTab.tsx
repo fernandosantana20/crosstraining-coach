@@ -13,6 +13,7 @@ import {
   Check,
   Calendar,
   Wallet,
+  Eye,
 } from 'lucide-react';
 import {
   BillingCycle,
@@ -101,6 +102,7 @@ interface OwnerTabProps {
       priceBRL?: number;
     }
   ) => void;
+  onPreviewStudent?: (studentId: string) => void;
 }
 
 export const OwnerTab: React.FC<OwnerTabProps> = ({
@@ -133,6 +135,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onMarkChargePaid,
   onGenerateNextStudentCharge,
   onUpdateStudentMembershipSettings,
+  onPreviewStudent,
 }) => {
   const [ownerSection, setOwnerSection] = useState<'team' | 'plans'>('team');
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
@@ -912,6 +915,16 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {onPreviewStudent && (
+                  <button
+                    type="button"
+                    onClick={() => onPreviewStudent(st.id)}
+                    className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white hover:border-orange-500 hover:text-orange-400"
+                    title="Ver tela exata deste aluno"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setMembershipModalStudentId(st.id)}
