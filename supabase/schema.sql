@@ -5,7 +5,11 @@
 create table if not exists public.students (
   id text primary key,
   name text not null,
+  username text not null default '',
+  password text not null default '1234',
+  trainer_id text not null default 'trainer-1',
   gender text not null default 'male',
+  avatar_url text,
   goal text not null default 'Hipertrofia',
   level text not null default 'Iniciante',
   notes text not null default '',
@@ -16,6 +20,32 @@ create table if not exists public.students (
   injuries jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
+
+-- Migração segura para bancos já existentes
+alter table public.students add column if not exists username text not null default '';
+alter table public.students add column if not exists password text not null default '1234';
+alter table public.students add column if not exists trainer_id text not null default 'trainer-1';
+alter table public.students add column if not exists avatar_url text;
+
+-- 1B. Tabela de Treinadores da Academia
+create table if not exists public.trainers (
+  id text primary key,
+  name text not null,
+  username text not null unique,
+  password text not null default '123456',
+  specialty text not null default 'Personal Trainer',
+  cref text,
+  avatar_url text,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.trainers enable row level security;
+drop policy if exists "Allow public read/write trainers" on public.trainers;
+create policy "Allow public read/write trainers"
+  on public.trainers for all
+  using (true)
+  with check (true);
+alter publication supabase_realtime add table public.trainers;
 
 -- 2. Tabela de Sessões de Treino Concluídas (Histórico, Volume e 1RM)
 create table if not exists public.workout_sessions (

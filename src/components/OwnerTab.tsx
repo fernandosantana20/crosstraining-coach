@@ -32,6 +32,7 @@ interface OwnerTabProps {
       'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
     >
   ) => void;
+  onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
 }
@@ -52,11 +53,15 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onDeleteTrainer,
   onSelectStudent,
   onAddStudent,
+  onAssignStudentTrainer,
   onUpdateStudentAvatar,
   onDeleteStudent,
 }) => {
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('1234');
+  const [assignedTrainerId, setAssignedTrainerId] = useState(trainers[0]?.id || 'trainer-1');
   const [specialty, setSpecialty] = useState('Personal Trainer');
   const [cref, setCref] = useState('');
   const [gender, setGender] = useState<'male' | 'female'>('male');
@@ -76,9 +81,21 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const autoUser =
+      username.trim().toLowerCase() ||
+      name
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 14);
+    const finalUser = autoUser || `user${Date.now().toString().slice(-4)}`;
     if (userType === 'trainer') {
       onAddTrainer({
         name: name.trim(),
+        username: finalUser,
+        password: password.trim() || '123456',
         specialty: specialty.trim() || 'Personal Trainer',
         cref: cref.trim() || undefined,
         avatarUrl: pendingAvatar,
@@ -86,6 +103,9 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
     } else {
       onAddStudent({
         name: name.trim(),
+        username: finalUser,
+        password: password.trim() || '1234',
+        trainerId: assignedTrainerId || trainers[0]?.id || 'trainer-1',
         gender,
         goal,
         level,
@@ -95,6 +115,8 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
       });
     }
     setName('');
+    setUsername('');
+    setPassword(userType === 'trainer' ? '123456' : '1234');
     setNotes('');
     setCref('');
     setPendingAvatar(undefined);
@@ -245,6 +267,25 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           </div>
         </div>
 
+        {/* Login Credentials for the new user */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <input
+            type="text"
+            autoCapitalize="none"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="Usuário (login)"
+            className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+          />
+          <input
+            type="text"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Senha de acesso"
+            className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+          />
+        </div>
+
         {userType === 'trainer' ? (
           <div className="grid grid-cols-2 gap-2.5">
             <input
@@ -302,14 +343,25 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 placeholder="Peso (kg)"
                 className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
               />
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Observações / restrições..."
+              <select
+                value={assignedTrainerId}
+                onChange={(e) => setAssignedTrainerId(e.target.value)}
                 className="col-span-2 px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
-              />
+              >
+                {trainers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Treinador: {t.name}
+                  </option>
+                ))}
+              </select>
             </div>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Observações / restrições do aluno..."
+              className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+            />
           </>
         )}
 
@@ -363,7 +415,8 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 <div className="min-w-0">
                   <p className="text-xs font-black text-white truncate">{t.name}</p>
                   <p className="text-[10px] text-neutral-400 truncate">
-                    {t.specialty} {t.cref ? `• ${t.cref}` : ''}
+                    Login: <span className="font-mono text-orange-400">{t.username}</span> •{' '}
+                    {t.specialty}
                   </p>
                 </div>
               </div>
@@ -436,9 +489,20 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 <div className="min-w-0">
                   <p className="text-xs font-black text-white truncate">{st.name}</p>
                   <p className="text-[10px] text-neutral-400 truncate">
-                    {st.gender === 'female' ? 'Feminino' : 'Masculino'} • {st.goal} •{' '}
-                    {st.enabledExercises.length} exerc.
+                    Login: <span className="font-mono text-orange-400">{st.username}</span> •{' '}
+                    {st.goal}
                   </p>
+                  <select
+                    value={st.trainerId}
+                    onChange={(e) => onAssignStudentTrainer(st.id, e.target.value)}
+                    className="mt-1 px-2 py-0.5 rounded-lg bg-black border border-neutral-800 text-[10px] text-neutral-300"
+                  >
+                    {trainers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        Prof: {t.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">

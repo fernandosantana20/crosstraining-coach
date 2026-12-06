@@ -120,14 +120,16 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
               : 'Escolha o músculo para ver o aparelho e a execução'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenCreateExercise}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 text-orange-400 border border-orange-500/40 text-xs font-bold transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Novo
-        </button>
+        {isTrainerMode && (
+          <button
+            type="button"
+            onClick={onOpenCreateExercise}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 text-orange-400 border border-orange-500/40 text-xs font-bold transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Novo
+          </button>
+        )}
       </div>
 
       {/* Search Bar */}

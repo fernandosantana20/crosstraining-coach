@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  AppRole,
   AppThemeConfig,
+  AuthSession,
   CustomAnatomyModels,
   Exercise,
   InjuryRecord,
@@ -19,7 +19,7 @@ import { INITIAL_PLANS, INITIAL_SESSIONS } from '../data/plans';
 import { parseSharedStudentFromUrl } from '../utils/shareWorkout';
 import { isCloudEnabled, supabase } from '../lib/supabase';
 
-const STORAGE_KEY = 'crosstraining_coach_v4_3d';
+const STORAGE_KEY = 'crosstraining_coach_v5_auth';
 
 export type CloudStatus = 'local' | 'connecting' | 'synced' | 'error';
 
@@ -29,10 +29,32 @@ const daysAgoISO = (d: number) => {
   return date.toISOString();
 };
 
+const DEFAULT_TRAINERS: TrainerAccount[] = [
+  {
+    id: 'trainer-1',
+    name: 'Treinador Fernando',
+    username: 'fernando',
+    password: '123456',
+    specialty: 'Hipertrofia & Biomecânica',
+    cref: 'CREF 000001-G/SP',
+  },
+  {
+    id: 'trainer-2',
+    name: 'Treinadora Carla',
+    username: 'carla',
+    password: '123456',
+    specialty: 'Glúteos, Definição & Mobilidade',
+    cref: 'CREF 000002-G/SP',
+  },
+];
+
 const INITIAL_STUDENTS: Student[] = [
   {
     id: 'student-1',
     name: 'Lucas Silva',
+    username: 'lucas',
+    password: '1234',
+    trainerId: 'trainer-1',
     gender: 'male',
     goal: 'Hipertrofia',
     level: 'Intermediário',
@@ -58,6 +80,9 @@ const INITIAL_STUDENTS: Student[] = [
   {
     id: 'student-2',
     name: 'Mariana Costa',
+    username: 'mariana',
+    password: '1234',
+    trainerId: 'trainer-2',
     gender: 'female',
     goal: 'Definição',
     level: 'Intermediário',
@@ -91,6 +116,9 @@ const INITIAL_STUDENTS: Student[] = [
   {
     id: 'student-3',
     name: 'Roberto Lima',
+    username: 'roberto',
+    password: '1234',
+    trainerId: 'trainer-1',
     gender: 'male',
     goal: 'Condicionamento',
     level: 'Iniciante',
@@ -113,12 +141,60 @@ const INITIAL_STUDENTS: Student[] = [
   },
 ];
 
-// Helpers to map between App models and Supabase snake_case rows
+const DEFAULT_THEME: AppThemeConfig = {
+  appName: 'CrossTraining Coach',
+  appLogoUrl: undefined,
+  accentColor: '#FF6B00',
+  backgroundColor: '#000000',
+  surfaceColor: '#0A0A0A',
+  fontFamily: 'Inter',
+  layoutDensity: 'normal',
+  cardRadius: 'rounded',
+  customAnatomy: {},
+};
+
+const DEFAULT_PROFILE: UserProfile = {
+  name: 'Gestor CrossTraining',
+  gymName: 'CrossTraining Academia',
+  goal: 'Hipertrofia',
+  bodyWeightKg: 78,
+  weeklyGoalDays: 5,
+};
+
+function trainerToRow(t: TrainerAccount) {
+  return {
+    id: t.id,
+    name: t.name,
+    username: t.username.toLowerCase(),
+    password: t.password,
+    specialty: t.specialty,
+    cref: t.cref || null,
+    avatar_url: t.avatarUrl || null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function rowToTrainer(row: Record<string, unknown>): TrainerAccount {
+  return {
+    id: String(row.id),
+    name: String(row.name || 'Treinador'),
+    username: String(row.username || row.id),
+    password: String(row.password || '123456'),
+    specialty: String(row.specialty || 'Personal Trainer'),
+    cref: row.cref ? String(row.cref) : undefined,
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
+  };
+}
+
 function studentToRow(s: Student) {
   return {
     id: s.id,
     name: s.name,
+    username: s.username.toLowerCase(),
+    password: s.password,
+    trainer_id: s.trainerId,
     gender: s.gender,
+    avatar_url: s.avatarUrl || null,
     goal: s.goal,
     level: s.level,
     notes: s.notes,
@@ -132,10 +208,16 @@ function studentToRow(s: Student) {
 }
 
 function rowToStudent(row: Record<string, unknown>): Student {
+  const defaultMap = new Map(INITIAL_STUDENTS.map((s) => [s.id, s]));
+  const def = defaultMap.get(String(row.id));
   return {
     id: String(row.id),
     name: String(row.name || 'Aluno'),
+    username: String(row.username || def?.username || String(row.id)),
+    password: String(row.password || def?.password || '1234'),
+    trainerId: String(row.trainer_id || def?.trainerId || 'trainer-1'),
     gender: row.gender === 'female' ? 'female' : 'male',
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
     goal: (row.goal as Student['goal']) || 'Hipertrofia',
     level: (row.level as Student['level']) || 'Iniciante',
     notes: String(row.notes || ''),
@@ -177,30 +259,12 @@ function rowToSession(row: Record<string, unknown>): WorkoutSession {
   };
 }
 
-const DEFAULT_TRAINERS: TrainerAccount[] = [
-  {
-    id: 'trainer-1',
-    name: 'Treinador Fernando',
-    specialty: 'Hipertrofia & Biomecânica',
-    cref: 'CREF 000000-G/SP',
-  },
-];
-
-const DEFAULT_THEME: AppThemeConfig = {
-  appName: 'CrossTraining Coach',
-  appLogoUrl: undefined,
-  accentColor: '#FF6B00',
-  backgroundColor: '#000000',
-  surfaceColor: '#0A0A0A',
-  fontFamily: 'Inter',
-  layoutDensity: 'normal',
-  cardRadius: 'rounded',
-  customAnatomy: {},
-};
-
 interface PersistedState {
-  role: AppRole;
-  devPin: string;
+  authSession: AuthSession | null;
+  ownerUsername: string;
+  ownerPassword: string;
+  devUsername: string;
+  devPassword: string;
   trainers: TrainerAccount[];
   activeTrainerId: string;
   students: Student[];
@@ -216,18 +280,13 @@ interface PersistedState {
   exerciseGoals: Record<string, number>;
 }
 
-const DEFAULT_PROFILE: UserProfile = {
-  name: 'Treinador Fernando',
-  gymName: 'CrossTraining Academia',
-  goal: 'Hipertrofia',
-  bodyWeightKg: 78,
-  weeklyGoalDays: 5,
-};
-
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
   let base: PersistedState = {
-    role: 'owner',
-    devPin: '2026',
+    authSession: null, // Requires login!
+    ownerUsername: 'gestor',
+    ownerPassword: '123456',
+    devUsername: 'dev',
+    devPassword: 'dev2026',
     trainers: DEFAULT_TRAINERS,
     activeTrainerId: DEFAULT_TRAINERS[0].id,
     students: INITIAL_STUDENTS,
@@ -251,11 +310,14 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      const defaultGenderById = new Map(INITIAL_STUDENTS.map((st) => [st.id, st.gender]));
+      const defaultMap = new Map(INITIAL_STUDENTS.map((st) => [st.id, st]));
       const students = (parsed.students?.length ? parsed.students : INITIAL_STUDENTS).map(
         (s) => ({
           ...s,
-          gender: s.gender || defaultGenderById.get(s.id) || 'male',
+          username: s.username || defaultMap.get(s.id)?.username || s.id,
+          password: s.password || defaultMap.get(s.id)?.password || '1234',
+          trainerId: s.trainerId || defaultMap.get(s.id)?.trainerId || 'trainer-1',
+          gender: s.gender || defaultMap.get(s.id)?.gender || 'male',
           weightHistory: s.weightHistory?.length
             ? s.weightHistory
             : [{ dateISO: new Date().toISOString(), weightKg: s.bodyWeightKg }],
@@ -265,10 +327,18 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
       base = {
         ...base,
         ...parsed,
-        devPin: parsed.devPin || '2026',
+        ownerUsername: parsed.ownerUsername || 'gestor',
+        ownerPassword: parsed.ownerPassword || '123456',
+        devUsername: parsed.devUsername || 'dev',
+        devPassword: parsed.devPassword || 'dev2026',
         trainers: parsed.trainers?.length ? parsed.trainers : DEFAULT_TRAINERS,
-        activeTrainerId: parsed.activeTrainerId || (parsed.trainers?.[0]?.id ?? DEFAULT_TRAINERS[0].id),
-        theme: { ...DEFAULT_THEME, ...(parsed.theme || {}), customAnatomy: { ...(parsed.theme?.customAnatomy || {}) } },
+        activeTrainerId:
+          parsed.activeTrainerId || (parsed.trainers?.[0]?.id ?? DEFAULT_TRAINERS[0].id),
+        theme: {
+          ...DEFAULT_THEME,
+          ...(parsed.theme || {}),
+          customAnatomy: { ...(parsed.theme?.customAnatomy || {}) },
+        },
         students,
         activeStudentId: parsed.activeStudentId || students[0].id,
         exercises: parsed.exercises?.length ? parsed.exercises : INITIAL_EXERCISES,
@@ -280,11 +350,14 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
     // ignore storage errors
   }
 
+  // If student opened their personal QR Code / WhatsApp link (?aluno=...), auto-sign-in LOCKED as that student!
   const shared = parseSharedStudentFromUrl();
   let importedBanner: string | null = null;
   if (shared) {
     const existingIdx = base.students.findIndex(
-      (s) => s.name.toLowerCase() === shared.studentData.name.toLowerCase()
+      (s) =>
+        (shared.studentId && s.id === shared.studentId) ||
+        s.name.toLowerCase() === shared.studentData.name.toLowerCase()
     );
     let targetId: string;
     if (existingIdx >= 0) {
@@ -293,7 +366,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
         idx === existingIdx ? { ...s, ...shared.studentData } : s
       );
     } else {
-      targetId = `shared-${Date.now()}`;
+      targetId = shared.studentId || `shared-${Date.now()}`;
       const newStudent: Student = {
         id: targetId,
         ...shared.studentData,
@@ -305,9 +378,13 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
       base.students = [newStudent, ...base.students];
     }
     base.activeStudentId = targetId;
-    base.role = 'student';
+    base.authSession = {
+      role: 'student',
+      userId: targetId,
+      displayName: shared.studentData.name,
+    };
     base.profile = { ...base.profile, gymName: shared.gym };
-    importedBanner = `Treino de ${shared.studentData.name} atualizado por ${shared.trainer}!`;
+    importedBanner = `Bem-vindo(a), ${shared.studentData.name}! Treino atualizado por ${shared.trainer}.`;
     window.history.replaceState({}, '', window.location.pathname);
   }
 
@@ -328,7 +405,7 @@ export function useAppStore() {
     isCloudEnabled ? 'connecting' : 'local'
   );
 
-  // Persist locally on every change (offline-first)
+  // Persist locally on every change
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -337,7 +414,7 @@ export function useAppStore() {
     }
   }, [state]);
 
-  // Apply live theme CSS variables (colors, font) immediately
+  // Apply live theme CSS variables
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--brand-accent', state.theme.accentColor || '#FF6B00');
@@ -349,7 +426,6 @@ export function useAppStore() {
     );
   }, [state.theme]);
 
-  // Background helper to sync a student record to Supabase
   const syncStudentToCloud = useCallback((student: Student) => {
     if (!supabase) return;
     supabase.from('students').upsert(studentToRow(student)).then(({ error }) => {
@@ -358,7 +434,15 @@ export function useAppStore() {
     });
   }, []);
 
-  // Supabase Initial Load + Realtime Subscription (Trainer <-> Student live sync!)
+  const syncTrainerToCloud = useCallback((trainer: TrainerAccount) => {
+    if (!supabase) return;
+    supabase.from('trainers').upsert(trainerToRow(trainer)).then(({ error }) => {
+      if (error) setCloudStatus('error');
+      else setCloudStatus('synced');
+    });
+  }, []);
+
+  // Supabase Initial Load + Realtime Sync (Students, Trainers, Sessions, Media)
   useEffect(() => {
     if (!supabase) return;
     const sb = supabase;
@@ -367,24 +451,30 @@ export function useAppStore() {
     async function hydrateFromCloud() {
       try {
         setCloudStatus('connecting');
-        const [studentsRes, sessionsRes, overridesRes] = await Promise.all([
+        const [studentsRes, trainersRes, sessionsRes, overridesRes] = await Promise.all([
           sb.from('students').select('*').order('updated_at', { ascending: false }),
+          sb.from('trainers').select('*').order('updated_at', { ascending: false }),
           sb.from('workout_sessions').select('*').order('date_iso', { ascending: false }),
           sb.from('exercise_overrides').select('*'),
         ]);
 
         if (cancelled) return;
-
         if (studentsRes.error) {
           setCloudStatus('error');
           return;
         }
 
+        let cloudTrainers = (trainersRes.data || []).map((r) =>
+          rowToTrainer(r as Record<string, unknown>)
+        );
+        if (!trainersRes.error && cloudTrainers.length === 0) {
+          await sb.from('trainers').upsert(DEFAULT_TRAINERS.map(trainerToRow));
+          cloudTrainers = DEFAULT_TRAINERS;
+        }
+
         let cloudStudents = (studentsRes.data || []).map((r) =>
           rowToStudent(r as Record<string, unknown>)
         );
-
-        // If database is brand new, seed our initial students + sessions cleanly
         if (cloudStudents.length === 0) {
           await sb.from('students').upsert(INITIAL_STUDENTS.map(studentToRow));
           await sb.from('workout_sessions').upsert(INITIAL_SESSIONS.map(sessionToRow));
@@ -404,7 +494,6 @@ export function useAppStore() {
         }[];
 
         setState((prev) => {
-          // Merge built-in exercises + cloud media overrides + cloud custom exercises
           const overrideMap = new Map(overrides.map((o) => [o.id, o]));
           const mergedBuiltIn = INITIAL_EXERCISES.map((ex) => {
             const ov = overrideMap.get(ex.id);
@@ -426,6 +515,7 @@ export function useAppStore() {
           const activeStillExists = cloudStudents.some((s) => s.id === prev.activeStudentId);
           return {
             ...prev,
+            trainers: cloudTrainers.length ? cloudTrainers : prev.trainers,
             students: cloudStudents,
             activeStudentId: activeStillExists ? prev.activeStudentId : cloudStudents[0].id,
             sessions: cloudSessions.length ? cloudSessions : prev.sessions,
@@ -441,9 +531,8 @@ export function useAppStore() {
 
     hydrateFromCloud();
 
-    // Realtime channel: updates instantly on student's phone when trainer edits!
     const channel = sb
-      .channel('crosstraining-live-sync')
+      .channel('crosstraining-live-sync-v5')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'students' },
@@ -477,6 +566,24 @@ export function useAppStore() {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'trainers' },
+        (payload) => {
+          if (payload.new) {
+            const updated = rowToTrainer(payload.new as Record<string, unknown>);
+            setState((prev) => {
+              const exists = prev.trainers.some((t) => t.id === updated.id);
+              return {
+                ...prev,
+                trainers: exists
+                  ? prev.trainers.map((t) => (t.id === updated.id ? updated : t))
+                  : [updated, ...prev.trainers],
+              };
+            });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'workout_sessions' },
         (payload) => {
           if (!payload.new) return;
@@ -495,18 +602,97 @@ export function useAppStore() {
     };
   }, []);
 
+  // ================= REAL AUTHENTICATION =================
+  const login = useCallback(
+    (rawUsername: string, rawPassword: string): { ok: boolean; error?: string } => {
+      const u = rawUsername.trim().toLowerCase();
+      const p = rawPassword.trim();
+      if (!u || !p) {
+        return { ok: false, error: 'Informe usuário e senha.' };
+      }
+
+      // 1. Developer account (hidden, total access)
+      if (u === state.devUsername.toLowerCase() && p === state.devPassword) {
+        setState((prev) => ({
+          ...prev,
+          authSession: { role: 'developer', userId: 'dev-root', displayName: 'Desenvolvedor' },
+        }));
+        return { ok: true };
+      }
+
+      // 2. Gym Owner / Manager account (all gym permissions, NO Dev Studio)
+      if (u === state.ownerUsername.toLowerCase() && p === state.ownerPassword) {
+        setState((prev) => ({
+          ...prev,
+          authSession: { role: 'owner', userId: 'owner-root', displayName: 'Proprietário' },
+        }));
+        return { ok: true };
+      }
+
+      // 3. Trainer account (sees ONLY students assigned to them!)
+      const matchedTrainer = state.trainers.find(
+        (t) => t.username.toLowerCase() === u && t.password === p
+      );
+      if (matchedTrainer) {
+        const assigned = state.students.filter((s) => s.trainerId === matchedTrainer.id);
+        setState((prev) => ({
+          ...prev,
+          activeTrainerId: matchedTrainer.id,
+          activeStudentId: assigned[0]?.id || prev.activeStudentId,
+          authSession: {
+            role: 'trainer',
+            userId: matchedTrainer.id,
+            displayName: matchedTrainer.name,
+          },
+        }));
+        return { ok: true };
+      }
+
+      // 4. Student account (sees ONLY their own workout, progress & profile!)
+      const matchedStudent = state.students.find(
+        (s) => s.username.toLowerCase() === u && s.password === p
+      );
+      if (matchedStudent) {
+        setState((prev) => ({
+          ...prev,
+          activeStudentId: matchedStudent.id,
+          authSession: {
+            role: 'student',
+            userId: matchedStudent.id,
+            displayName: matchedStudent.name,
+          },
+        }));
+        return { ok: true };
+      }
+
+      return { ok: false, error: 'Usuário ou senha inválidos.' };
+    },
+    [state.devUsername, state.devPassword, state.ownerUsername, state.ownerPassword, state.trainers, state.students]
+  );
+
+  const logout = useCallback(() => {
+    setState((prev) => ({ ...prev, authSession: null }));
+  }, []);
+
+  const updateDevCredentials = useCallback((username: string, password: string) => {
+    if (!username.trim() || password.trim().length < 4) return;
+    setState((prev) => ({
+      ...prev,
+      devUsername: username.trim().toLowerCase(),
+      devPassword: password.trim(),
+    }));
+  }, []);
+
+  const updateOwnerCredentials = useCallback((username: string, password: string) => {
+    if (!username.trim() || password.trim().length < 4) return;
+    setState((prev) => ({
+      ...prev,
+      ownerUsername: username.trim().toLowerCase(),
+      ownerPassword: password.trim(),
+    }));
+  }, []);
+
   const dismissImportBanner = useCallback(() => setImportBanner(null), []);
-
-  const setRole = useCallback((role: AppRole) => {
-    setState((prev) => ({ ...prev, role }));
-  }, []);
-
-  const updateDevPin = useCallback((pin: string) => {
-    const clean = pin.trim();
-    if (clean.length >= 4) {
-      setState((prev) => ({ ...prev, devPin: clean }));
-    }
-  }, []);
 
   const setActiveStudentId = useCallback((studentId: string) => {
     setState((prev) => ({ ...prev, activeStudentId: studentId }));
@@ -516,82 +702,55 @@ export function useAppStore() {
     setState((prev) => ({ ...prev, activeTrainerId: trainerId }));
   }, []);
 
-  const addTrainer = useCallback((trainer: Omit<TrainerAccount, 'id'>) => {
-    const created: TrainerAccount = { ...trainer, id: `trainer-${Date.now()}` };
-    setState((prev) => ({
-      ...prev,
-      trainers: [created, ...prev.trainers],
-      activeTrainerId: created.id,
-      profile: { ...prev.profile, name: created.name },
-    }));
-  }, []);
-
-  const updateTrainer = useCallback((trainerId: string, patch: Partial<TrainerAccount>) => {
-    setState((prev) => {
-      const nextTrainers = prev.trainers.map((t) =>
-        t.id === trainerId ? { ...t, ...patch } : t
-      );
-      const isAct = prev.activeTrainerId === trainerId;
-      return {
-        ...prev,
-        trainers: nextTrainers,
-        profile: isAct && patch.name ? { ...prev.profile, name: patch.name } : prev.profile,
+  const addTrainer = useCallback(
+    (trainer: Omit<TrainerAccount, 'id'>) => {
+      const created: TrainerAccount = {
+        ...trainer,
+        username: trainer.username.trim().toLowerCase(),
+        id: `trainer-${Date.now()}`,
       };
-    });
-  }, []);
+      setState((prev) => ({
+        ...prev,
+        trainers: [created, ...prev.trainers],
+        activeTrainerId: created.id,
+      }));
+      syncTrainerToCloud(created);
+    },
+    [syncTrainerToCloud]
+  );
+
+  const updateTrainer = useCallback(
+    (trainerId: string, patch: Partial<TrainerAccount>) => {
+      setState((prev) => {
+        const nextTrainers = prev.trainers.map((t) =>
+          t.id === trainerId ? { ...t, ...patch } : t
+        );
+        const updated = nextTrainers.find((t) => t.id === trainerId);
+        if (updated) syncTrainerToCloud(updated);
+        return { ...prev, trainers: nextTrainers };
+      });
+    },
+    [syncTrainerToCloud]
+  );
 
   const deleteTrainer = useCallback((trainerId: string) => {
     setState((prev) => {
       if (prev.trainers.length <= 1) return prev;
       const remaining = prev.trainers.filter((t) => t.id !== trainerId);
+      const fallbackTrainerId = remaining[0].id;
       return {
         ...prev,
         trainers: remaining,
         activeTrainerId:
-          prev.activeTrainerId === trainerId ? remaining[0].id : prev.activeTrainerId,
+          prev.activeTrainerId === trainerId ? fallbackTrainerId : prev.activeTrainerId,
+        students: prev.students.map((s) =>
+          s.trainerId === trainerId ? { ...s, trainerId: fallbackTrainerId } : s
+        ),
       };
     });
-  }, []);
-
-  const updateStudentAvatar = useCallback(
-    (studentId: string, avatarUrl: string | undefined) => {
-      setState((prev) => {
-        const nextStudents = prev.students.map((s) =>
-          s.id === studentId ? { ...s, avatarUrl } : s
-        );
-        const updated = nextStudents.find((s) => s.id === studentId);
-        if (updated) syncStudentToCloud(updated);
-        return { ...prev, students: nextStudents };
-      });
-    },
-    [syncStudentToCloud]
-  );
-
-  const updateTheme = useCallback((patch: Partial<AppThemeConfig>) => {
-    setState((prev) => ({
-      ...prev,
-      theme: { ...prev.theme, ...patch },
-    }));
-  }, []);
-
-  const updateCustomAnatomy = useCallback(
-    (slot: keyof CustomAnatomyModels, dataUrl: string | undefined) => {
-      setState((prev) => ({
-        ...prev,
-        theme: {
-          ...prev.theme,
-          customAnatomy: {
-            ...prev.theme.customAnatomy,
-            [slot]: dataUrl,
-          },
-        },
-      }));
-    },
-    []
-  );
-
-  const resetTheme = useCallback(() => {
-    setState((prev) => ({ ...prev, theme: DEFAULT_THEME }));
+    if (supabase) {
+      supabase.from('trainers').delete().eq('id', trainerId).then(() => {});
+    }
   }, []);
 
   const addStudent = useCallback(
@@ -603,6 +762,7 @@ export function useAppStore() {
     ) => {
       const newStudent: Student = {
         ...student,
+        username: student.username.trim().toLowerCase(),
         id: `student-${Date.now()}`,
         customWorkoutTitle: `Treino Personalizado — ${student.name.split(' ')[0]}`,
         weightHistory: [{ dateISO: new Date().toISOString(), weightKg: student.bodyWeightKg }],
@@ -615,6 +775,34 @@ export function useAppStore() {
         activeStudentId: newStudent.id,
       }));
       syncStudentToCloud(newStudent);
+    },
+    [syncStudentToCloud]
+  );
+
+  const assignStudentTrainer = useCallback(
+    (studentId: string, trainerId: string) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId ? { ...s, trainerId } : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const updateStudentAvatar = useCallback(
+    (studentId: string, avatarUrl: string | undefined) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId ? { ...s, avatarUrl } : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
     },
     [syncStudentToCloud]
   );
@@ -843,6 +1031,33 @@ export function useAppStore() {
     []
   );
 
+  const updateTheme = useCallback((patch: Partial<AppThemeConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      theme: { ...prev.theme, ...patch },
+    }));
+  }, []);
+
+  const updateCustomAnatomy = useCallback(
+    (slot: keyof CustomAnatomyModels, dataUrl: string | undefined) => {
+      setState((prev) => ({
+        ...prev,
+        theme: {
+          ...prev.theme,
+          customAnatomy: {
+            ...prev.theme.customAnatomy,
+            [slot]: dataUrl,
+          },
+        },
+      }));
+    },
+    []
+  );
+
+  const resetTheme = useCallback(() => {
+    setState((prev) => ({ ...prev, theme: DEFAULT_THEME }));
+  }, []);
+
   const setActivePlanId = useCallback((planId: string) => {
     setState((prev) => ({ ...prev, activePlanId: planId }));
   }, []);
@@ -910,14 +1125,44 @@ export function useAppStore() {
     setState(fresh.state);
   }, []);
 
-  const activeTrainer =
-    state.trainers.find((t) => t.id === state.activeTrainerId) || state.trainers[0];
+  // STRICT ROLE-BASED ISOLATION
+  const role = state.authSession?.role || null;
 
-  const activeStudent =
-    state.students.find((s) => s.id === state.activeStudentId) || state.students[0];
+  const activeTrainer = useMemo(() => {
+    if (state.authSession?.role === 'trainer') {
+      return (
+        state.trainers.find((t) => t.id === state.authSession!.userId) || state.trainers[0]
+      );
+    }
+    return state.trainers.find((t) => t.id === state.activeTrainerId) || state.trainers[0];
+  }, [state.authSession, state.trainers, state.activeTrainerId]);
 
-  const activeStudentSessions = state.sessions.filter(
-    (s) => s.studentId === activeStudent.id
+  // Visible students strictly scoped to the logged-in role!
+  const visibleStudents = useMemo(() => {
+    if (state.authSession?.role === 'student') {
+      const me = state.students.find((s) => s.id === state.authSession!.userId);
+      return me ? [me] : [];
+    }
+    if (state.authSession?.role === 'trainer') {
+      return state.students.filter((s) => s.trainerId === state.authSession!.userId);
+    }
+    // owner & developer see ALL students
+    return state.students;
+  }, [state.authSession, state.students]);
+
+  const activeStudent = useMemo(() => {
+    if (state.authSession?.role === 'student') {
+      return (
+        state.students.find((s) => s.id === state.authSession!.userId) || state.students[0]
+      );
+    }
+    const found = visibleStudents.find((s) => s.id === state.activeStudentId);
+    return found || visibleStudents[0] || state.students[0];
+  }, [state.authSession, visibleStudents, state.activeStudentId, state.students]);
+
+  const activeStudentSessions = useMemo(
+    () => state.sessions.filter((s) => s.studentId === activeStudent.id),
+    [state.sessions, activeStudent.id]
   );
 
   const getMuscleRecovery = useCallback((): Record<
@@ -1034,21 +1279,26 @@ export function useAppStore() {
 
   return {
     ...state,
+    role,
     cloudStatus,
     activeTrainer,
+    visibleStudents,
     activeStudent,
     activeStudentSessions,
     activePlan,
     importBanner,
     dismissImportBanner,
-    setRole,
-    updateDevPin,
+    login,
+    logout,
+    updateDevCredentials,
+    updateOwnerCredentials,
     setActiveTrainerId,
     addTrainer,
     updateTrainer,
     deleteTrainer,
     setActiveStudentId,
     addStudent,
+    assignStudentTrainer,
     deleteStudent,
     updateStudentAvatar,
     updateTheme,

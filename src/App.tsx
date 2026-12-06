@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Dumbbell,
   ClipboardList,
@@ -10,9 +10,11 @@ import {
   Cloud,
   Code2,
   Building2,
+  LogOut,
 } from 'lucide-react';
-import { AppRole, AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
+import { AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
+import { LoginScreen } from './components/LoginScreen';
 import { DeveloperTab } from './components/DeveloperTab';
 import { OwnerTab } from './components/OwnerTab';
 import { TrainerTab } from './components/TrainerTab';
@@ -27,15 +29,7 @@ import { ShareStudentModal } from './components/ShareStudentModal';
 
 export default function App() {
   const store = useAppStore();
-  const [activeTab, setActiveTab] = useState<AppTab>(
-    store.role === 'developer'
-      ? 'dev'
-      : store.role === 'owner'
-      ? 'owner'
-      : store.role === 'trainer'
-      ? 'trainer'
-      : 'workouts'
-  );
+  const [activeTab, setActiveTab] = useState<AppTab>('workouts');
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [sharingStudent, setSharingStudent] = useState<Student | null>(null);
@@ -46,9 +40,14 @@ export default function App() {
     day: WorkoutDay;
   } | null>(null);
 
-  const isDevMode = store.role === 'developer';
-  const isOwnerMode = store.role === 'owner' || isDevMode;
-  const isTrainerMode = store.role === 'trainer' || isOwnerMode;
+  // Set default landing tab whenever authSession changes
+  useEffect(() => {
+    if (!store.authSession) return;
+    if (store.authSession.role === 'developer') setActiveTab('dev');
+    else if (store.authSession.role === 'owner') setActiveTab('owner');
+    else if (store.authSession.role === 'trainer') setActiveTab('trainer');
+    else setActiveTab('workouts');
+  }, [store.authSession?.role, store.authSession?.userId]);
 
   const selectedExercise = useMemo(
     () => store.exercises.find((e) => e.id === selectedExerciseId) || null,
@@ -56,32 +55,46 @@ export default function App() {
   );
 
   const enabledExerciseIds = useMemo(
-    () => new Set(store.activeStudent.enabledExercises.map((e) => e.exerciseId)),
-    [store.activeStudent.enabledExercises]
+    () => new Set((store.activeStudent?.enabledExercises || []).map((e) => e.exerciseId)),
+    [store.activeStudent]
   );
+
+  const layoutClass =
+    store.theme.layoutDensity === 'compact'
+      ? 'layout-compact'
+      : store.theme.layoutDensity === 'spacious'
+      ? 'layout-spacious'
+      : '';
+
+  const radiusClass =
+    store.theme.cardRadius === 'sharp'
+      ? 'radius-sharp'
+      : store.theme.cardRadius === 'pill'
+      ? 'radius-pill'
+      : '';
+
+  // AUTH GATE: Require Login with Username + Password
+  if (!store.authSession || !store.role) {
+    return (
+      <div className={`${layoutClass} ${radiusClass}`}>
+        <LoginScreen
+          theme={store.theme}
+          gymName={store.profile.gymName}
+          cloudStatus={store.cloudStatus}
+          onLogin={store.login}
+        />
+      </div>
+    );
+  }
+
+  const isDevMode = store.role === 'developer';
+  const isOwnerMode = store.role === 'owner' || isDevMode;
+  const isTrainerMode = store.role === 'trainer' || isOwnerMode;
+  const isStudentMode = store.role === 'student';
 
   const handleOpenExercise = (ex: Exercise) => {
     store.markExerciseRecent(ex.id);
     setSelectedExerciseId(ex.id);
-  };
-
-  const handleSetRole = (nextRole: AppRole) => {
-    store.setRole(nextRole);
-    if (nextRole === 'developer') setActiveTab('dev');
-    else if (nextRole === 'owner') setActiveTab('owner');
-    else if (nextRole === 'trainer') setActiveTab('trainer');
-    else setActiveTab('workouts');
-  };
-
-  // Public header role switcher cycles ONLY between Proprietário -> Treinador -> Aluno (Dev stays hidden!)
-  const handleCyclePublicRole = () => {
-    if (store.role === 'developer') {
-      handleSetRole('owner');
-      return;
-    }
-    const publicOrder: AppRole[] = ['owner', 'trainer', 'student'];
-    const next = publicOrder[(publicOrder.indexOf(store.role) + 1) % publicOrder.length];
-    handleSetRole(next);
   };
 
   const handleQuickTrainExercise = (ex: Exercise) => {
@@ -152,25 +165,11 @@ export default function App() {
         { id: 'profile', label: 'Perfil', icon: User },
       ];
 
-  const layoutClass =
-    store.theme.layoutDensity === 'compact'
-      ? 'layout-compact'
-      : store.theme.layoutDensity === 'spacious'
-      ? 'layout-spacious'
-      : '';
-
-  const radiusClass =
-    store.theme.cardRadius === 'sharp'
-      ? 'radius-sharp'
-      : store.theme.cardRadius === 'pill'
-      ? 'radius-pill'
-      : '';
-
   const roleLabel =
     store.role === 'developer'
-      ? 'Modo Dev'
+      ? 'Dev'
       : store.role === 'owner'
-      ? 'Proprietário'
+      ? 'Gestor'
       : store.role === 'trainer'
       ? 'Treinador'
       : 'Aluno';
@@ -179,11 +178,10 @@ export default function App() {
     <div
       className={`min-h-screen bg-app-root text-white flex justify-center ${layoutClass} ${radiusClass}`}
     >
-      {/* Mobile-First App Shell */}
       <div className="w-full max-w-md min-h-screen bg-app-root border-x border-neutral-900 flex flex-col relative shadow-2xl">
         {/* Top App Brand Header */}
         <header className="sticky top-0 z-30 px-4 py-3 bg-app-root/95 backdrop-blur-lg border-b border-neutral-900 space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-orange-500 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
                 {store.theme.appLogoUrl ? (
@@ -211,53 +209,50 @@ export default function App() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleCyclePublicRole}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all active:scale-95 shrink-0 ${
-                store.role === 'developer'
-                  ? 'bg-white text-black border-white'
-                  : store.role === 'owner' || store.role === 'trainer'
-                  ? 'bg-orange-500 text-black border-orange-400'
-                  : 'bg-neutral-950 text-white border-neutral-800 hover:border-orange-500'
-              }`}
-              title={
-                store.role === 'developer'
-                  ? 'Toque para sair e ocultar o Modo Desenvolvedor'
-                  : 'Toque para alternar: Proprietário → Treinador → Aluno'
-              }
-            >
-              {roleLabel}
-            </button>
-          </div>
-
-          {/* Active Student Indicator Strip with Avatar */}
-          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800">
-            <div className="flex items-center gap-2 min-w-0">
-              {store.activeStudent.avatarUrl ? (
-                <img
-                  src={store.activeStudent.avatarUrl}
-                  alt={store.activeStudent.name}
-                  className="w-5 h-5 rounded-full object-cover border border-orange-500 shrink-0"
-                />
-              ) : (
-                <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-              )}
-              <span className="text-[11px] text-neutral-400 shrink-0">Aluno ativo:</span>
-              <span className="text-xs font-black text-white truncate">
-                {store.activeStudent.name}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase bg-orange-500/15 text-orange-400 border border-orange-500/40">
+                {roleLabel}
               </span>
-            </div>
-            {isTrainerMode && activeTab !== 'trainer' && (
               <button
                 type="button"
-                onClick={() => setActiveTab('trainer')}
-                className="text-[11px] font-bold text-orange-400 hover:underline shrink-0 ml-2"
+                onClick={store.logout}
+                className="p-2 rounded-xl bg-neutral-950 border border-neutral-800 text-neutral-400 hover:text-white hover:border-orange-500 transition-colors"
+                title="Sair da conta"
               >
-                Trocar
+                <LogOut className="w-3.5 h-3.5" />
               </button>
-            )}
+            </div>
           </div>
+
+          {/* Active Student Strip — Shown to Staff (Owner/Trainer/Dev) to see who they are coaching */}
+          {!isStudentMode && store.activeStudent && (
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800">
+              <div className="flex items-center gap-2 min-w-0">
+                {store.activeStudent.avatarUrl ? (
+                  <img
+                    src={store.activeStudent.avatarUrl}
+                    alt={store.activeStudent.name}
+                    className="w-5 h-5 rounded-full object-cover border border-orange-500 shrink-0"
+                  />
+                ) : (
+                  <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+                )}
+                <span className="text-[11px] text-neutral-400 shrink-0">Aluno ativo:</span>
+                <span className="text-xs font-black text-white truncate">
+                  {store.activeStudent.name}
+                </span>
+              </div>
+              {activeTab !== 'trainer' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('trainer')}
+                  className="text-[11px] font-bold text-orange-400 hover:underline shrink-0 ml-2"
+                >
+                  Trocar
+                </button>
+              )}
+            </div>
+          )}
 
           {/* QR Code / Shared Link Import Notification Banner */}
           {store.importBanner && (
@@ -282,16 +277,20 @@ export default function App() {
               students={store.students}
               activeStudent={store.activeStudent}
               gymName={store.profile.gymName}
-              devPin={store.devPin}
+              devUsername={store.devUsername}
+              devPassword={store.devPassword}
+              ownerUsername={store.ownerUsername}
+              ownerPassword={store.ownerPassword}
               theme={store.theme}
-              onUpdateDevPin={store.updateDevPin}
-              onLockDevMode={() => handleSetRole('owner')}
+              onUpdateDevCredentials={store.updateDevCredentials}
+              onUpdateOwnerCredentials={store.updateOwnerCredentials}
               onSelectTrainer={store.setActiveTrainerId}
               onAddTrainer={store.addTrainer}
               onUpdateTrainer={store.updateTrainer}
               onDeleteTrainer={store.deleteTrainer}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
+              onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudentAvatar={store.updateStudentAvatar}
               onDeleteStudent={store.deleteStudent}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
@@ -318,6 +317,7 @@ export default function App() {
               onDeleteTrainer={store.deleteTrainer}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
+              onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudentAvatar={store.updateStudentAvatar}
               onDeleteStudent={store.deleteStudent}
             />
@@ -325,8 +325,14 @@ export default function App() {
 
           {activeTab === 'trainer' && isTrainerMode && (
             <TrainerTab
-              students={store.students}
-              activeStudent={store.activeStudent}
+              students={store.visibleStudents}
+              activeStudent={store.visibleStudents.length ? store.activeStudent : null}
+              currentTrainerId={store.activeTrainer.id}
+              trainerLabel={
+                isOwnerMode
+                  ? 'Visão Geral (Todos os Alunos)'
+                  : store.activeTrainer.name
+              }
               exercises={store.exercises}
               plans={store.plans}
               onSelectStudent={store.setActiveStudentId}
@@ -409,22 +415,20 @@ export default function App() {
           {activeTab === 'profile' && (
             <ProfileTab
               role={store.role}
-              devPin={store.devPin}
+              displayName={store.authSession.displayName}
               profile={store.profile}
               activeTrainer={store.activeTrainer}
               activeStudent={store.activeStudent}
-              totalSessions={store.sessions.length}
+              totalSessions={store.activeStudentSessions.length}
               totalExercises={store.exercises.length}
-              totalStudents={store.students.length}
-              onSetRole={handleSetRole}
-              onUpdateProfile={store.updateProfile}
+              totalStudents={store.visibleStudents.length}
               onUpdateTrainerAvatar={(url) =>
                 store.updateTrainer(store.activeTrainer.id, { avatarUrl: url })
               }
               onUpdateStudentAvatar={(url) =>
                 store.updateStudentAvatar(store.activeStudent.id, url)
               }
-              onResetDemoData={store.resetDemoData}
+              onLogout={store.logout}
             />
           )}
         </main>
@@ -485,7 +489,7 @@ export default function App() {
         )}
 
         {/* Create Exercise Modal */}
-        {showCreateExercise && (
+        {showCreateExercise && isTrainerMode && (
           <CreateExerciseModal
             onSave={store.addCustomExercise}
             onClose={() => setShowCreateExercise(false)}
@@ -493,7 +497,7 @@ export default function App() {
         )}
 
         {/* Share Student QR Code / WhatsApp Modal */}
-        {sharingStudent && (
+        {sharingStudent && isTrainerMode && (
           <ShareStudentModal
             student={sharingStudent}
             gymName={store.profile.gymName}

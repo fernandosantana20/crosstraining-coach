@@ -2,6 +2,10 @@ import { Student, WorkoutExerciseTarget } from '../types';
 
 export interface SharedStudentPayload {
   v: 1;
+  id?: string;
+  username?: string;
+  password?: string;
+  trainerId?: string;
   gym: string;
   trainer: string;
   name: string;
@@ -11,7 +15,6 @@ export interface SharedStudentPayload {
   notes: string;
   weight: number;
   title: string;
-  // Compact tuple: [exerciseId, sets, reps, restSeconds, targetWeightKg]
   ex: [string, number, number, number, number][];
 }
 
@@ -41,6 +44,10 @@ export function buildStudentShareUrl(
 ): string {
   const payload: SharedStudentPayload = {
     v: 1,
+    id: student.id,
+    username: student.username,
+    password: student.password,
+    trainerId: student.trainerId,
     gym: gymName,
     trainer: trainerName,
     name: student.name,
@@ -67,6 +74,7 @@ export function buildStudentShareUrl(
 export function parseSharedStudentFromUrl(): {
   gym: string;
   trainer: string;
+  studentId?: string;
   studentData: Omit<Student, 'id' | 'weightHistory' | 'injuries'>;
 } | null {
   try {
@@ -86,11 +94,22 @@ export function parseSharedStudentFromUrl(): {
       })
     );
 
+    const fallbackUser = parsed.name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 14);
+
     return {
       gym: parsed.gym || 'CrossTraining Academia',
       trainer: parsed.trainer || 'Treinador',
+      studentId: parsed.id,
       studentData: {
         name: parsed.name,
+        username: parsed.username || fallbackUser || 'aluno',
+        password: parsed.password || '1234',
+        trainerId: parsed.trainerId || 'trainer-1',
         gender: parsed.gender || 'male',
         goal: parsed.goal || 'Hipertrofia',
         level: parsed.level || 'Intermediário',
@@ -105,7 +124,12 @@ export function parseSharedStudentFromUrl(): {
   }
 }
 
-export function buildWhatsAppShareLink(studentName: string, shareUrl: string): string {
-  const msg = `Olá ${studentName}! Seu treino personalizado no CrossTraining Coach já está liberado. Abra o link no celular para ver os aparelhos e animações: ${shareUrl}`;
+export function buildWhatsAppShareLink(
+  studentName: string,
+  username: string,
+  password: string,
+  shareUrl: string
+): string {
+  const msg = `Olá ${studentName}! Seu treino personalizado no CrossTraining Coach já está liberado.\n\nAcesso direto (1 clique): ${shareUrl}\n\nSe precisar fazer login depois:\nUsuário: ${username}\nSenha: ${password}`;
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }

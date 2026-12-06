@@ -28,10 +28,13 @@ interface DeveloperTabProps {
   students: Student[];
   activeStudent: Student;
   gymName: string;
-  devPin: string;
+  devUsername: string;
+  devPassword: string;
+  ownerUsername: string;
+  ownerPassword: string;
   theme: AppThemeConfig;
-  onUpdateDevPin: (pin: string) => void;
-  onLockDevMode: () => void;
+  onUpdateDevCredentials: (u: string, p: string) => void;
+  onUpdateOwnerCredentials: (u: string, p: string) => void;
   onSelectTrainer: (id: string) => void;
   onAddTrainer: (t: Omit<TrainerAccount, 'id'>) => void;
   onUpdateTrainer: (id: string, patch: Partial<TrainerAccount>) => void;
@@ -43,6 +46,7 @@ interface DeveloperTabProps {
       'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
     >
   ) => void;
+  onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
   onUpdateGymName: (name: string) => void;
@@ -75,16 +79,20 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   students,
   activeStudent,
   gymName,
-  devPin,
+  devUsername,
+  devPassword,
+  ownerUsername,
+  ownerPassword,
   theme,
-  onUpdateDevPin,
-  onLockDevMode,
+  onUpdateDevCredentials,
+  onUpdateOwnerCredentials,
   onSelectTrainer,
   onAddTrainer,
   onUpdateTrainer,
   onDeleteTrainer,
   onSelectStudent,
   onAddStudent,
+  onAssignStudentTrainer,
   onUpdateStudentAvatar,
   onDeleteStudent,
   onUpdateGymName,
@@ -93,12 +101,18 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onResetTheme,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
-  const [newPin, setNewPin] = useState(devPin);
-  const [pinSaved, setPinSaved] = useState(false);
+  const [devUserEdit, setDevUserEdit] = useState(devUsername);
+  const [devPassEdit, setDevPassEdit] = useState(devPassword);
+  const [ownerUserEdit, setOwnerUserEdit] = useState(ownerUsername);
+  const [ownerPassEdit, setOwnerPassEdit] = useState(ownerPassword);
+  const [credSaved, setCredSaved] = useState(false);
 
   // Create user state (Trainer or Student)
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('1234');
+  const [assignedTrainerId, setAssignedTrainerId] = useState(trainers[0]?.id || 'trainer-1');
   const [specialty, setSpecialty] = useState('Personal Trainer');
   const [cref, setCref] = useState('');
   const [gender, setGender] = useState<'male' | 'female'>('male');
@@ -119,9 +133,21 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const autoUser =
+      username.trim().toLowerCase() ||
+      name
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 14);
+    const finalUser = autoUser || `user${Date.now().toString().slice(-4)}`;
     if (userType === 'trainer') {
       onAddTrainer({
         name: name.trim(),
+        username: finalUser,
+        password: password.trim() || '123456',
         specialty: specialty.trim() || 'Personal Trainer',
         cref: cref.trim() || undefined,
         avatarUrl: pendingAvatar,
@@ -129,6 +155,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
     } else {
       onAddStudent({
         name: name.trim(),
+        username: finalUser,
+        password: password.trim() || '1234',
+        trainerId: assignedTrainerId || trainers[0]?.id || 'trainer-1',
         gender,
         goal,
         level,
@@ -138,6 +167,8 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
       });
     }
     setName('');
+    setUsername('');
+    setPassword(userType === 'trainer' ? '123456' : '1234');
     setNotes('');
     setCref('');
     setPendingAvatar(undefined);
@@ -146,52 +177,66 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   return (
     <div className="space-y-4 pb-24">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
-            <Code2 className="w-5 h-5 text-orange-500" />
-            Modo Desenvolvedor
-          </h1>
-          <p className="text-xs text-neutral-400">
-            Acesso exclusivo • Oculto para alunos, treinadores e proprietário
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onLockDevMode}
-          className="shrink-0 px-3 py-1.5 rounded-xl bg-white text-black hover:bg-neutral-200 text-[11px] font-black flex items-center gap-1"
-          title="Ocultar Modo Desenvolvedor"
-        >
-          <Lock className="w-3 h-3" />
-          Trancar
-        </button>
+      <div>
+        <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
+          <Code2 className="w-5 h-5 text-orange-500" />
+          Modo Desenvolvedor
+        </h1>
+        <p className="text-xs text-neutral-400">
+          Acesso total exclusivo • Visível somente autenticado como Dev
+        </p>
       </div>
 
-      {/* Dev PIN Quick Config */}
-      <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-          <span className="text-[11px] font-bold text-neutral-300 shrink-0">PIN Dev:</span>
+      {/* Master Credentials Config (Dev + Owner) */}
+      <div className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5" />
+            Senhas Mestras (Dev & Gestor)
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateDevCredentials(devUserEdit, devPassEdit);
+              onUpdateOwnerCredentials(ownerUserEdit, ownerPassEdit);
+              setCredSaved(true);
+              setTimeout(() => setCredSaved(false), 1800);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-orange-500 text-black text-[10px] font-black"
+          >
+            {credSaved ? 'Salvo!' : 'Salvar Senhas'}
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
           <input
             type="text"
-            value={newPin}
-            onChange={(e) => setNewPin(e.target.value)}
-            className="w-20 px-2 py-1 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white text-center focus:outline-none focus:border-orange-500"
+            value={devUserEdit}
+            onChange={(e) => setDevUserEdit(e.target.value)}
+            placeholder="Usuário Dev"
+            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white"
+          />
+          <input
+            type="text"
+            value={devPassEdit}
+            onChange={(e) => setDevPassEdit(e.target.value)}
+            placeholder="Senha Dev"
+            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-orange-400"
+          />
+          <input
+            type="text"
+            value={ownerUserEdit}
+            onChange={(e) => setOwnerUserEdit(e.target.value)}
+            placeholder="Usuário Gestor"
+            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white"
+          />
+          <input
+            type="text"
+            value={ownerPassEdit}
+            onChange={(e) => setOwnerPassEdit(e.target.value)}
+            placeholder="Senha Gestor"
+            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-orange-400"
           />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (newPin.trim().length >= 4) {
-              onUpdateDevPin(newPin.trim());
-              setPinSaved(true);
-              setTimeout(() => setPinSaved(false), 1800);
-            }
-          }}
-          className="px-2.5 py-1 rounded-lg bg-orange-500 text-black text-[10px] font-black shrink-0"
-        >
-          {pinSaved ? 'PIN Salvo!' : 'Atualizar PIN'}
-        </button>
       </div>
 
       {/* Sub-Navigation */}
@@ -296,6 +341,24 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                autoCapitalize="none"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Usuário (login)"
+                className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+              <input
+                type="text"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Senha"
+                className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+
             {userType === 'trainer' ? (
               <div className="grid grid-cols-2 gap-2.5">
                 <input
@@ -353,13 +416,17 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                     placeholder="Peso (kg)"
                     className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
                   />
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Observações / restrições..."
+                  <select
+                    value={assignedTrainerId}
+                    onChange={(e) => setAssignedTrainerId(e.target.value)}
                     className="col-span-2 px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
-                  />
+                  >
+                    {trainers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        Treinador: {t.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </>
             )}
@@ -493,9 +560,20 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                     <div className="min-w-0">
                       <p className="text-xs font-black text-white truncate">{st.name}</p>
                       <p className="text-[10px] text-neutral-400 truncate">
-                        {st.gender === 'female' ? 'Feminino' : 'Masculino'} • {st.goal} •{' '}
-                        {st.enabledExercises.length} exerc.
+                        Login: <span className="font-mono text-orange-400">{st.username}</span> •{' '}
+                        {st.goal}
                       </p>
+                      <select
+                        value={st.trainerId}
+                        onChange={(e) => onAssignStudentTrainer(st.id, e.target.value)}
+                        className="mt-1 px-2 py-0.5 rounded-lg bg-black border border-neutral-800 text-[10px] text-neutral-300"
+                      >
+                        {trainers.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            Prof: {t.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">

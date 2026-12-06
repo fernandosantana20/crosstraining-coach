@@ -25,7 +25,9 @@ import { MUSCLE_GROUPS } from '../data/exercises';
 
 interface TrainerTabProps {
   students: Student[];
-  activeStudent: Student;
+  activeStudent: Student | null;
+  currentTrainerId: string;
+  trainerLabel: string;
   exercises: Exercise[];
   plans: WorkoutPlan[];
   onSelectStudent: (id: string) => void;
@@ -57,6 +59,8 @@ interface TrainerTabProps {
 export const TrainerTab: React.FC<TrainerTabProps> = ({
   students,
   activeStudent,
+  currentTrainerId,
+  trainerLabel,
   exercises,
   plans,
   onSelectStudent,
@@ -78,6 +82,8 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
 
   // New student form state
   const [newName, setNewName] = useState('');
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('1234');
   const [newGender, setNewGender] = useState<Student['gender']>('male');
   const [newGoal, setNewGoal] = useState<Student['goal']>('Hipertrofia');
   const [newLevel, setNewLevel] = useState<Student['level']>('Iniciante');
@@ -90,8 +96,8 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   );
 
   const enabledIds = useMemo(
-    () => new Set(activeStudent.enabledExercises.map((e) => e.exerciseId)),
-    [activeStudent.enabledExercises]
+    () => new Set((activeStudent?.enabledExercises || []).map((e) => e.exerciseId)),
+    [activeStudent]
   );
 
   const filteredCatalog = useMemo(() => {
@@ -109,8 +115,20 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const handleCreateStudent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    const autoUser =
+      newUsername.trim().toLowerCase() ||
+      newName
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 14);
     onAddStudent({
       name: newName.trim(),
+      username: autoUser || `aluno${Date.now().toString().slice(-4)}`,
+      password: newPassword.trim() || '1234',
+      trainerId: currentTrainerId,
       gender: newGender,
       goal: newGoal,
       level: newLevel,
@@ -118,12 +136,14 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
       notes: newNotes.trim(),
     });
     setNewName('');
+    setNewUsername('');
+    setNewPassword('1234');
     setNewNotes('');
     setShowNewStudent(false);
   };
 
   const handleStartNow = () => {
-    if (activeStudent.enabledExercises.length === 0) return;
+    if (!activeStudent || activeStudent.enabledExercises.length === 0) return;
     const muscles = Array.from(
       new Set(
         activeStudent.enabledExercises
@@ -152,7 +172,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             Painel do Treinador
           </h1>
           <p className="text-xs text-neutral-400">
-            Escolha quem vai treinar agora e habilite os exercícios
+            {trainerLabel} • {students.length} aluno(s) sob sua responsabilidade
           </p>
         </div>
         <button
@@ -165,6 +185,22 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
         </button>
       </div>
 
+      {students.length === 0 || !activeStudent ? (
+        <div className="p-6 rounded-3xl bg-neutral-950 border border-dashed border-neutral-800 text-center space-y-3">
+          <p className="text-sm font-bold text-white">Nenhum aluno direcionado a você ainda</p>
+          <p className="text-xs text-neutral-400">
+            Cadastre seu primeiro aluno para montar o treino personalizado e gerar o acesso dele.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowNewStudent(true)}
+            className="px-4 py-2.5 rounded-xl bg-orange-500 text-black text-xs font-black"
+          >
+            + Cadastrar Meu Primeiro Aluno
+          </button>
+        </div>
+      ) : (
+        <>
       {/* Student Selector Strip ("Quem vai treinar agora?") */}
       <div className="space-y-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
@@ -534,6 +570,8 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
       )}
 
       {/* New Student Modal */}
+      </>
+      )}
       {showNewStudent && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm">
           <form
@@ -562,6 +600,30 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                   placeholder="Ex: João Pedro"
                   className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-neutral-300">Usuário (Login)</label>
+                  <input
+                    type="text"
+                    autoCapitalize="none"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    placeholder="Ex: joao"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-300">Senha do Aluno</label>
+                  <input
+                    type="text"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Ex: 1234"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
               </div>
 
               <div>

@@ -21,7 +21,12 @@ export const ShareStudentModal: React.FC<ShareStudentModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const shareUrl = buildStudentShareUrl(student, gymName, trainerName);
-  const waLink = buildWhatsAppShareLink(student.name, shareUrl);
+  const waLink = buildWhatsAppShareLink(
+    student.name,
+    student.username,
+    student.password,
+    shareUrl
+  );
 
   useEffect(() => {
     QRCode.toDataURL(shareUrl, {
@@ -87,6 +92,17 @@ export const ShareStudentModal: React.FC<ShareStudentModalProps> = ({
                 Gerando QR Code...
               </div>
             )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-left p-2.5 rounded-xl bg-black border border-neutral-800">
+            <div>
+              <p className="text-[10px] text-neutral-500 font-bold uppercase">Login do Aluno</p>
+              <p className="text-xs font-mono font-black text-white">{student.username}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-neutral-500 font-bold uppercase">Senha</p>
+              <p className="text-xs font-mono font-black text-orange-400">{student.password}</p>
+            </div>
           </div>
 
           <div className="flex items-start gap-2 text-left p-2.5 rounded-xl bg-black border border-neutral-800">

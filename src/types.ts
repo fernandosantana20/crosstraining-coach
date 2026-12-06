@@ -151,9 +151,17 @@ export type AnatomyGender = 'male' | 'female';
 export interface TrainerAccount {
   id: string;
   name: string;
+  username: string;
+  password: string;
   specialty: string;
   cref?: string;
   avatarUrl?: string;
+}
+
+export interface AuthSession {
+  role: AppRole;
+  userId: string;
+  displayName: string;
 }
 
 export interface CustomAnatomyModels {
@@ -178,6 +186,9 @@ export interface AppThemeConfig {
 export interface Student {
   id: string;
   name: string;
+  username: string;
+  password: string;
+  trainerId: string;
   gender: AnatomyGender;
   avatarUrl?: string;
   goal: 'Hipertrofia' | 'Força' | 'Emagrecimento' | 'Condicionamento' | 'Definição';
