@@ -12,6 +12,7 @@ import {
   Users,
   Sparkles,
   QrCode,
+  Pencil,
 } from 'lucide-react';
 import {
   Exercise,
@@ -22,6 +23,7 @@ import {
   WorkoutPlan,
 } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
+import { EditStudentModal } from './EditUserModal';
 
 interface TrainerTabProps {
   students: Student[];
@@ -38,6 +40,7 @@ interface TrainerTabProps {
     >
   ) => void;
   onDeleteStudent: (id: string) => void;
+  onUpdateStudent: (studentId: string, patch: Partial<Student>) => void;
   onShareStudent: (student: Student) => void;
   onUpdateWorkoutTitle: (studentId: string, title: string) => void;
   onUpdateStudentGender: (studentId: string, gender: Student['gender']) => void;
@@ -66,6 +69,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onSelectStudent,
   onAddStudent,
   onDeleteStudent,
+  onUpdateStudent,
   onShareStudent,
   onUpdateWorkoutTitle,
   onUpdateStudentGender,
@@ -76,6 +80,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onInspectExercise,
 }) => {
   const [showNewStudent, setShowNewStudent] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'Todos' | MuscleGroup>('Todos');
@@ -285,16 +290,26 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             </div>
             <h2 className="text-lg font-black text-white mt-1">{activeStudent.name}</h2>
           </div>
-          {students.length > 1 && (
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => onDeleteStudent(activeStudent.id)}
-              className="p-2 rounded-xl bg-neutral-900 text-neutral-500 hover:text-orange-500 transition-colors"
-              title="Remover aluno"
+              onClick={() => setEditingStudent(activeStudent)}
+              className="p-2 rounded-xl bg-neutral-900 text-neutral-300 hover:text-orange-400 transition-colors"
+              title="Editar dados do aluno"
             >
-              <Trash2 className="w-4 h-4" />
+              <Pencil className="w-4 h-4" />
             </button>
-          )}
+            {students.length > 1 && (
+              <button
+                type="button"
+                onClick={() => onDeleteStudent(activeStudent.id)}
+                className="p-2 rounded-xl bg-neutral-900 text-neutral-500 hover:text-orange-500 transition-colors"
+                title="Remover aluno"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {activeStudent.notes && (
@@ -717,6 +732,17 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             </div>
           </form>
         </div>
+      )}
+
+      {editingStudent && (
+        <EditStudentModal
+          student={editingStudent}
+          onSave={(patch) => {
+            onUpdateStudent(editingStudent.id, patch);
+            setEditingStudent(null);
+          }}
+          onClose={() => setEditingStudent(null)}
+        />
       )}
     </div>
   );

@@ -728,12 +728,23 @@ export function useAppStore() {
   const updateTrainer = useCallback(
     (trainerId: string, patch: Partial<TrainerAccount>) => {
       setState((prev) => {
+        const cleanPatch = {
+          ...patch,
+          ...(patch.username ? { username: patch.username.trim().toLowerCase() } : {}),
+          ...(patch.name ? { name: patch.name.trim() } : {}),
+        };
         const nextTrainers = prev.trainers.map((t) =>
-          t.id === trainerId ? { ...t, ...patch } : t
+          t.id === trainerId ? { ...t, ...cleanPatch } : t
         );
         const updated = nextTrainers.find((t) => t.id === trainerId);
         if (updated) syncTrainerToCloud(updated);
-        return { ...prev, trainers: nextTrainers };
+        const nextSession =
+          prev.authSession?.role === 'trainer' &&
+          prev.authSession.userId === trainerId &&
+          cleanPatch.name
+            ? { ...prev.authSession, displayName: cleanPatch.name }
+            : prev.authSession;
+        return { ...prev, trainers: nextTrainers, authSession: nextSession };
       });
     },
     [syncTrainerToCloud]
@@ -859,6 +870,47 @@ export function useAppStore() {
         const updated = nextStudents.find((s) => s.id === studentId);
         if (updated) syncStudentToCloud(updated);
         return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const updateStudent = useCallback(
+    (
+      studentId: string,
+      patch: Partial<
+        Pick<
+          Student,
+          | 'name'
+          | 'username'
+          | 'trainerId'
+          | 'gender'
+          | 'goal'
+          | 'level'
+          | 'bodyWeightKg'
+          | 'notes'
+          | 'avatarUrl'
+        >
+      >
+    ) => {
+      setState((prev) => {
+        const cleanPatch = {
+          ...patch,
+          ...(patch.username ? { username: patch.username.trim().toLowerCase() } : {}),
+          ...(patch.name ? { name: patch.name.trim() } : {}),
+        };
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId ? { ...s, ...cleanPatch } : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        const nextSession =
+          prev.authSession?.role === 'student' &&
+          prev.authSession.userId === studentId &&
+          cleanPatch.name
+            ? { ...prev.authSession, displayName: cleanPatch.name }
+            : prev.authSession;
+        return { ...prev, students: nextStudents, authSession: nextSession };
       });
     },
     [syncStudentToCloud]
@@ -1170,10 +1222,14 @@ export function useAppStore() {
   }, []);
 
   const updateProfile = useCallback((patch: Partial<UserProfile>) => {
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, ...patch },
-    }));
+    setState((prev) => {
+      const nextProfile = { ...prev.profile, ...patch };
+      const nextSession =
+        prev.authSession?.role === 'owner' && patch.name
+          ? { ...prev.authSession, displayName: patch.name.trim() }
+          : prev.authSession;
+      return { ...prev, profile: nextProfile, authSession: nextSession };
+    });
   }, []);
 
   const resetDemoData = useCallback(() => {
@@ -1375,6 +1431,7 @@ export function useAppStore() {
     addStudent,
     assignStudentTrainer,
     deleteStudent,
+    updateStudent,
     updateStudentAvatar,
     updateTheme,
     updateCustomAnatomy,

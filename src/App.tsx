@@ -306,6 +306,7 @@ export default function App() {
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
               onAssignStudentTrainer={store.assignStudentTrainer}
+              onUpdateStudent={store.updateStudent}
               onUpdateStudentAvatar={store.updateStudentAvatar}
               onDeleteStudent={store.deleteStudent}
               onResetStudentPassword={store.resetStudentPassword}
@@ -319,6 +320,7 @@ export default function App() {
 
           {activeTab === 'owner' && isOwnerMode && (
             <OwnerTab
+              ownerName={store.profile.name}
               gymName={store.profile.gymName}
               appLogoUrl={store.theme.appLogoUrl}
               trainers={store.trainers}
@@ -326,6 +328,7 @@ export default function App() {
               students={store.students}
               activeStudent={store.activeStudent}
               totalSessions={store.sessions.length}
+              onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
               onUpdateLogo={(appLogoUrl) => store.updateTheme({ appLogoUrl })}
               onSelectTrainer={store.setActiveTrainerId}
@@ -334,6 +337,7 @@ export default function App() {
               onDeleteTrainer={store.deleteTrainer}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
+              onUpdateStudent={store.updateStudent}
               onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudentAvatar={store.updateStudentAvatar}
               onDeleteStudent={store.deleteStudent}
@@ -357,6 +361,7 @@ export default function App() {
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
               onDeleteStudent={store.deleteStudent}
+              onUpdateStudent={store.updateStudent}
               onShareStudent={setSharingStudent}
               onUpdateWorkoutTitle={store.updateStudentWorkoutTitle}
               onUpdateStudentGender={store.updateStudentGender}
@@ -447,6 +452,13 @@ export default function App() {
               onUpdateStudentAvatar={(url) =>
                 store.updateStudentAvatar(store.activeStudent.id, url)
               }
+              onUpdateTrainerInfo={(patch) =>
+                store.updateTrainer(store.activeTrainer.id, patch)
+              }
+              onUpdateStudentInfo={(patch) =>
+                store.updateStudent(store.activeStudent.id, patch)
+              }
+              onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onLogout={store.logout}
             />
           )}

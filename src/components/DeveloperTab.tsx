@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   Lock,
   KeyRound,
+  Pencil,
 } from 'lucide-react';
 import {
   AppThemeConfig,
@@ -23,6 +24,7 @@ import {
 } from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
+import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 
 interface DeveloperTabProps {
   trainers: TrainerAccount[];
@@ -49,6 +51,7 @@ interface DeveloperTabProps {
     >
   ) => void;
   onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
+  onUpdateStudent: (studentId: string, patch: Partial<Student>) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
   onResetStudentPassword: (studentId: string, newPass: string, forceChange: boolean) => void;
@@ -97,6 +100,7 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onSelectStudent,
   onAddStudent,
   onAssignStudentTrainer,
+  onUpdateStudent,
   onUpdateStudentAvatar,
   onDeleteStudent,
   onResetStudentPassword,
@@ -142,6 +146,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
     name: string;
     username: string;
   } | null>(null);
+
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editingTrainer, setEditingTrainer] = useState<TrainerAccount | null>(null);
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -501,7 +508,15 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditingTrainer(t)}
+                      className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-orange-400"
+                      title="Editar dados do treinador"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -604,7 +619,15 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                       </select>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditingStudent(st)}
+                      className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-orange-400"
+                      title="Editar dados do aluno"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -1008,6 +1031,30 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
             setResetTarget(null);
           }}
           onClose={() => setResetTarget(null)}
+        />
+      )}
+
+      {editingStudent && (
+        <EditStudentModal
+          student={editingStudent}
+          trainers={trainers}
+          canReassignTrainer
+          onSave={(patch) => {
+            onUpdateStudent(editingStudent.id, patch);
+            setEditingStudent(null);
+          }}
+          onClose={() => setEditingStudent(null)}
+        />
+      )}
+
+      {editingTrainer && (
+        <EditTrainerModal
+          trainer={editingTrainer}
+          onSave={(patch) => {
+            onUpdateTrainer(editingTrainer.id, patch);
+            setEditingTrainer(null);
+          }}
+          onClose={() => setEditingTrainer(null)}
         />
       )}
     </div>

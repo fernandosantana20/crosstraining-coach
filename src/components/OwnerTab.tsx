@@ -8,12 +8,15 @@ import {
   Award,
   Activity,
   KeyRound,
+  Pencil,
 } from 'lucide-react';
 import { Student, TrainerAccount } from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
+import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 
 interface OwnerTabProps {
+  ownerName: string;
   gymName: string;
   appLogoUrl?: string;
   trainers: TrainerAccount[];
@@ -21,6 +24,7 @@ interface OwnerTabProps {
   students: Student[];
   activeStudent: Student;
   totalSessions: number;
+  onUpdateOwnerName: (name: string) => void;
   onUpdateGymName: (name: string) => void;
   onUpdateLogo: (url: string | undefined) => void;
   onSelectTrainer: (id: string) => void;
@@ -34,6 +38,7 @@ interface OwnerTabProps {
       'id' | 'enabledExercises' | 'customWorkoutTitle' | 'weightHistory' | 'injuries'
     >
   ) => void;
+  onUpdateStudent: (studentId: string, patch: Partial<Student>) => void;
   onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
@@ -42,6 +47,7 @@ interface OwnerTabProps {
 }
 
 export const OwnerTab: React.FC<OwnerTabProps> = ({
+  ownerName,
   gymName,
   appLogoUrl,
   trainers,
@@ -49,6 +55,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   students,
   activeStudent,
   totalSessions,
+  onUpdateOwnerName,
   onUpdateGymName,
   onUpdateLogo,
   onSelectTrainer,
@@ -57,6 +64,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onDeleteTrainer,
   onSelectStudent,
   onAddStudent,
+  onUpdateStudent,
   onAssignStudentTrainer,
   onUpdateStudentAvatar,
   onDeleteStudent,
@@ -90,6 +98,9 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
     name: string;
     username: string;
   } | null>(null);
+
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editingTrainer, setEditingTrainer] = useState<TrainerAccount | null>(null);
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,10 +178,10 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
         </div>
       </div>
 
-      {/* Gym Identity Card (Name & Logo) */}
+      {/* Gym & Owner Identity Card */}
       <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
         <span className="text-[11px] font-black uppercase tracking-wider text-neutral-400">
-          Dados da Academia
+          Dados da Academia & Gestor
         </span>
         <div className="flex items-center gap-3">
           <button
@@ -195,14 +206,25 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               <Camera className="w-5 h-5 text-orange-500" />
             )}
           </button>
-          <div className="flex-1">
-            <label className="text-[10px] font-bold text-neutral-500">Nome da Academia</label>
-            <input
-              type="text"
-              value={gymName}
-              onChange={(e) => onUpdateGymName(e.target.value)}
-              className="mt-0.5 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-orange-500"
-            />
+          <div className="flex-1 space-y-2">
+            <div>
+              <label className="text-[10px] font-bold text-neutral-500">Nome do Gestor / Proprietário</label>
+              <input
+                type="text"
+                value={ownerName}
+                onChange={(e) => onUpdateOwnerName(e.target.value)}
+                className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs font-bold text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-neutral-500">Nome da Academia</label>
+              <input
+                type="text"
+                value={gymName}
+                onChange={(e) => onUpdateGymName(e.target.value)}
+                className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs font-bold text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -433,7 +455,15 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditingTrainer(t)}
+                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-orange-400"
+                  title="Editar dados do treinador"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -533,7 +563,15 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                   </select>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(st)}
+                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-orange-400"
+                  title="Editar dados do aluno"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -599,6 +637,30 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
             setResetTarget(null);
           }}
           onClose={() => setResetTarget(null)}
+        />
+      )}
+
+      {editingStudent && (
+        <EditStudentModal
+          student={editingStudent}
+          trainers={trainers}
+          canReassignTrainer
+          onSave={(patch) => {
+            onUpdateStudent(editingStudent.id, patch);
+            setEditingStudent(null);
+          }}
+          onClose={() => setEditingStudent(null)}
+        />
+      )}
+
+      {editingTrainer && (
+        <EditTrainerModal
+          trainer={editingTrainer}
+          onSave={(patch) => {
+            onUpdateTrainer(editingTrainer.id, patch);
+            setEditingTrainer(null);
+          }}
+          onClose={() => setEditingTrainer(null)}
         />
       )}
     </div>

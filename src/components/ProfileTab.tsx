@@ -6,9 +6,11 @@ import {
   Camera,
   LogOut,
   ShieldCheck,
+  Pencil,
 } from 'lucide-react';
 import { AppRole, Student, TrainerAccount, UserProfile } from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
+import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 
 interface ProfileTabProps {
   role: AppRole;
@@ -21,6 +23,9 @@ interface ProfileTabProps {
   totalStudents: number;
   onUpdateTrainerAvatar: (url: string) => void;
   onUpdateStudentAvatar: (url: string) => void;
+  onUpdateTrainerInfo: (patch: Partial<TrainerAccount>) => void;
+  onUpdateStudentInfo: (patch: Partial<Student>) => void;
+  onUpdateOwnerName: (name: string) => void;
   onLogout: () => void;
 }
 
@@ -35,9 +40,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   totalStudents,
   onUpdateTrainerAvatar,
   onUpdateStudentAvatar,
+  onUpdateTrainerInfo,
+  onUpdateStudentInfo,
+  onUpdateOwnerName,
   onLogout,
 }) => {
   const [editingTarget, setEditingTarget] = useState<'trainer' | 'student' | null>(null);
+  const [editingSelfInfo, setEditingSelfInfo] = useState(false);
+  const [ownerNameInput, setOwnerNameInput] = useState(profile.name);
+  const [ownerSaved, setOwnerSaved] = useState(false);
 
   const isStudent = role === 'student';
   const isTrainer = role === 'trainer';
@@ -114,14 +125,24 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               Usuário: <span className="font-mono text-white">{activeStudent.username}</span>
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setEditingTarget('student')}
-            className="px-4 py-2 rounded-xl bg-orange-500 text-black text-xs font-black flex items-center gap-1.5"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            Alterar Minha Foto (Mini Editor)
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingTarget('student')}
+              className="px-3.5 py-2 rounded-xl bg-orange-500 text-black text-xs font-black flex items-center gap-1.5"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              Foto
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingSelfInfo(true)}
+              className="px-3.5 py-2 rounded-xl bg-white text-black text-xs font-black flex items-center gap-1.5"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Editar Dados
+            </button>
+          </div>
         </div>
       ) : isTrainer ? (
         <div className="p-5 rounded-3xl bg-neutral-950 border border-neutral-800 flex flex-col items-center text-center gap-3">
@@ -153,30 +174,72 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               {totalStudents} aluno(s) vinculados
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setEditingTarget('trainer')}
-            className="px-4 py-2 rounded-xl bg-orange-500 text-black text-xs font-black flex items-center gap-1.5"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            Alterar Minha Foto (Mini Editor)
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingTarget('trainer')}
+              className="px-3.5 py-2 rounded-xl bg-orange-500 text-black text-xs font-black flex items-center gap-1.5"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              Foto
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingSelfInfo(true)}
+              className="px-3.5 py-2 rounded-xl bg-white text-black text-xs font-black flex items-center gap-1.5"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Editar Dados
+            </button>
+          </div>
         </div>
       ) : (
-        /* Owner & Developer see stats + quick photo editors */
-        <div className="grid grid-cols-3 gap-2">
-          <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
-            <p className="text-base font-black text-white">{totalStudents}</p>
-            <p className="text-[10px] text-neutral-400">Alunos</p>
+        /* Owner & Developer see stats + editable Owner Name */
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
+              <p className="text-base font-black text-white">{totalStudents}</p>
+              <p className="text-[10px] text-neutral-400">Alunos</p>
+            </div>
+            <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
+              <p className="text-base font-black text-orange-400">{totalSessions}</p>
+              <p className="text-[10px] text-neutral-400">Treinos</p>
+            </div>
+            <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
+              <p className="text-base font-black text-white">{totalExercises}</p>
+              <p className="text-[10px] text-neutral-400">Exercícios</p>
+            </div>
           </div>
-          <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
-            <p className="text-base font-black text-orange-400">{totalSessions}</p>
-            <p className="text-[10px] text-neutral-400">Treinos</p>
-          </div>
-          <div className="p-3 rounded-2xl bg-neutral-950 border border-neutral-800 text-center">
-            <p className="text-base font-black text-white">{totalExercises}</p>
-            <p className="text-[10px] text-neutral-400">Exercícios</p>
-          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (ownerNameInput.trim()) {
+                onUpdateOwnerName(ownerNameInput.trim());
+                setOwnerSaved(true);
+                setTimeout(() => setOwnerSaved(false), 1800);
+              }
+            }}
+            className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 flex items-end gap-2"
+          >
+            <div className="flex-1">
+              <label className="text-[11px] font-bold text-neutral-400">
+                Nome do Gestor / Proprietário
+              </label>
+              <input
+                type="text"
+                value={ownerNameInput}
+                onChange={(e) => setOwnerNameInput(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-3.5 py-2 rounded-xl bg-orange-500 text-black text-xs font-black shrink-0"
+            >
+              {ownerSaved ? 'Salvo!' : 'Salvar'}
+            </button>
+          </form>
         </div>
       )}
 
@@ -225,6 +288,28 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             setEditingTarget(null);
           }}
           onClose={() => setEditingTarget(null)}
+        />
+      )}
+
+      {editingSelfInfo && isStudent && (
+        <EditStudentModal
+          student={activeStudent}
+          onSave={(patch) => {
+            onUpdateStudentInfo(patch);
+            setEditingSelfInfo(false);
+          }}
+          onClose={() => setEditingSelfInfo(false)}
+        />
+      )}
+
+      {editingSelfInfo && isTrainer && (
+        <EditTrainerModal
+          trainer={activeTrainer}
+          onSave={(patch) => {
+            onUpdateTrainerInfo(patch);
+            setEditingSelfInfo(false);
+          }}
+          onClose={() => setEditingSelfInfo(false)}
         />
       )}
     </div>
