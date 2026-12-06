@@ -8,10 +8,21 @@ import {
   AlertCircle,
   Plus,
   Check,
+  Ruler,
+  Trash2,
 } from 'lucide-react';
-import { CustomAnatomyModels, Exercise, MuscleGroup, Student, WorkoutSession } from '../types';
+import {
+  BodyAssessment,
+  CustomAnatomyModels,
+  Exercise,
+  MuscleGroup,
+  Student,
+  WorkoutSession,
+} from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
 import { FullBodyMap } from './MuscleAvatar';
+import { AssessmentModal } from './AssessmentModal';
+import { formatDateBR } from '../utils/billing';
 
 interface ProgressTabProps {
   student: Student;
@@ -19,9 +30,12 @@ interface ProgressTabProps {
   sessions: WorkoutSession[];
   exercises: Exercise[];
   recovery: Record<MuscleGroup, { percent: number; hoursLeft: number }>;
+  canAddAssessment?: boolean;
   onLogWeight: (weightKg: number) => void;
   onAddInjury: (muscle: MuscleGroup, note: string) => void;
   onToggleInjury: (injuryId: string) => void;
+  onAddAssessment?: (assessment: Omit<BodyAssessment, 'id' | 'bmi'>) => void;
+  onDeleteAssessment?: (assessmentId: string) => void;
 }
 
 const DONUT_PALETTE = ['#FF6B00', '#FB923C', '#FFFFFF', '#A3A3A3', '#525252'];
@@ -32,13 +46,18 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   sessions,
   exercises,
   recovery,
+  canAddAssessment = true,
   onLogWeight,
   onAddInjury,
   onToggleInjury,
+  onAddAssessment,
+  onDeleteAssessment,
 }) => {
   const [period, setPeriod] = useState<'7D' | '14D' | '30D' | 'ALL'>('14D');
   const [weightInput, setWeightInput] = useState(String(student.bodyWeightKg));
   const [showWeightForm, setShowWeightForm] = useState(false);
+  const [showAssessmentModal, setShowAssessmentModal] = useState(false);
+  const [photoAngle, setPhotoAngle] = useState<'frontPhotoUrl' | 'sidePhotoUrl' | 'backPhotoUrl'>('frontPhotoUrl');
 
   const [showInjuryForm, setShowInjuryForm] = useState(false);
   const [injuryMuscle, setInjuryMuscle] = useState<MuscleGroup>('Ombros');
@@ -370,6 +389,219 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         )}
       </div>
 
+      {/* Body Assessment & Before/After Evolution Card */}
+      {(() => {
+        const assessments = student.assessments || [];
+        const latest = assessments[0];
+        const prev = assessments[1];
+        const withPhotos = assessments.filter((a) => a[photoAngle]);
+        const latestPhotoAssess = withPhotos[0];
+        const earliestPhotoAssess = withPhotos.length > 1 ? withPhotos[withPhotos.length - 1] : null;
+
+        const deltaStr = (curr?: number, old?: number, unit = 'cm') => {
+          if (curr === undefined || old === undefined) return null;
+          const d = Number((curr - old).toFixed(1));
+          if (d === 0) return '0';
+          return `${d > 0 ? '+' : ''}${d} ${unit}`;
+        };
+
+        return (
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Ruler className="w-4 h-4 text-orange-500" />
+                <div>
+                  <h2 className="text-sm font-bold text-white">Avaliação Física</h2>
+                  <p className="text-[10px] text-neutral-400">
+                    {latest
+                      ? `Última em ${formatDateBR(latest.dateISO)} • ${assessments.length} registro(s)`
+                      : 'Medidas corporais, IMC, % gordura e fotos Antes x Depois'}
+                  </p>
+                </div>
+              </div>
+              {canAddAssessment && onAddAssessment && (
+                <button
+                  type="button"
+                  onClick={() => setShowAssessmentModal(true)}
+                  className="px-2.5 py-1.5 rounded-xl bg-orange-500 text-black text-[10px] font-black flex items-center gap-1 shrink-0"
+                >
+                  <Plus className="w-3 h-3" />
+                  Avaliar
+                </button>
+              )}
+            </div>
+
+            {latest ? (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="p-2.5 rounded-2xl bg-black border border-neutral-900">
+                    <p className="text-[9px] uppercase font-bold text-neutral-500">IMC</p>
+                    <p className="text-sm font-black text-white mt-0.5">{latest.bmi}</p>
+                    <p className="text-[9px] text-orange-400 font-bold">
+                      {latest.bmi < 18.5
+                        ? 'Abaixo'
+                        : latest.bmi < 25
+                        ? 'Normal'
+                        : latest.bmi < 30
+                        ? 'Sobrepeso'
+                        : 'Elevado'}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-black border border-neutral-900">
+                    <p className="text-[9px] uppercase font-bold text-neutral-500">% Gordura</p>
+                    <p className="text-sm font-black text-white mt-0.5">
+                      {latest.bodyFatPct !== undefined ? `${latest.bodyFatPct}%` : '—'}
+                    </p>
+                    {prev?.bodyFatPct !== undefined && latest.bodyFatPct !== undefined && (
+                      <p className="text-[9px] text-orange-400 font-bold">
+                        {deltaStr(latest.bodyFatPct, prev.bodyFatPct, '%')}
+                      </p>
+                    )}
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-black border border-neutral-900">
+                    <p className="text-[9px] uppercase font-bold text-neutral-500">Cintura</p>
+                    <p className="text-sm font-black text-white mt-0.5">
+                      {latest.measurements.waistCm ? `${latest.measurements.waistCm} cm` : '—'}
+                    </p>
+                    {deltaStr(latest.measurements.waistCm, prev?.measurements.waistCm) && (
+                      <p className="text-[9px] text-orange-400 font-bold">
+                        {deltaStr(latest.measurements.waistCm, prev?.measurements.waistCm)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Key Measurements Comparison Grid */}
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                  {(
+                    [
+                      ['Peitoral', latest.measurements.chestCm, prev?.measurements.chestCm],
+                      ['Abdômen', latest.measurements.abdomenCm, prev?.measurements.abdomenCm],
+                      ['Braço Dir.', latest.measurements.rightArmCm, prev?.measurements.rightArmCm],
+                      ['Coxa Dir.', latest.measurements.rightThighCm, prev?.measurements.rightThighCm],
+                      ['Panturrilha', latest.measurements.calfCm, prev?.measurements.calfCm],
+                      ['Quadril', latest.measurements.hipCm, prev?.measurements.hipCm],
+                    ] as const
+                  )
+                    .filter(([, val]) => val !== undefined)
+                    .map(([label, val, old]) => {
+                      const d = deltaStr(val, old);
+                      return (
+                        <div
+                          key={label}
+                          className="px-3 py-2 rounded-xl bg-black border border-neutral-900 flex items-center justify-between"
+                        >
+                          <span className="text-neutral-400">{label}</span>
+                          <span className="font-black text-white">
+                            {val} cm{' '}
+                            {d && <span className="text-[10px] text-orange-400 ml-0.5">({d})</span>}
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+
+                {latest.notes && (
+                  <p className="text-[11px] text-neutral-400 bg-black border border-neutral-900 rounded-xl p-2.5">
+                    {latest.notes}
+                  </p>
+                )}
+
+                {/* Before vs After Photo Comparator */}
+                {latestPhotoAssess && (
+                  <div className="space-y-2 pt-2 border-t border-neutral-900">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-orange-400">
+                        Comparativo Antes x Depois
+                      </span>
+                      <div className="flex gap-1">
+                        {(
+                          [
+                            ['frontPhotoUrl', 'Frente'],
+                            ['sidePhotoUrl', 'Lado'],
+                            ['backPhotoUrl', 'Costas'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setPhotoAngle(key)}
+                            className={`px-2 py-0.5 rounded-lg text-[9px] font-bold ${
+                              photoAngle === key
+                                ? 'bg-orange-500 text-black'
+                                : 'bg-black text-neutral-400 border border-neutral-800'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {earliestPhotoAssess ? (
+                        <div className="rounded-2xl overflow-hidden border border-neutral-800 bg-black">
+                          <img
+                            src={earliestPhotoAssess[photoAngle]}
+                            alt="Antes"
+                            className="w-full aspect-[3/4] object-cover"
+                          />
+                          <div className="p-2 text-center">
+                            <p className="text-[10px] font-black text-neutral-400">
+                              ANTES • {formatDateBR(earliestPhotoAssess.dateISO)}
+                            </p>
+                            <p className="text-[10px] font-bold text-white">
+                              {earliestPhotoAssess.weightKg} kg
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="rounded-2xl border border-dashed border-neutral-800 bg-black flex items-center justify-center p-4 text-center">
+                          <p className="text-[10px] text-neutral-500">
+                            Adicione uma 2ª avaliação com foto para comparar Antes x Depois
+                          </p>
+                        </div>
+                      )}
+                      <div className="rounded-2xl overflow-hidden border border-orange-500/60 bg-black">
+                        <img
+                          src={latestPhotoAssess[photoAngle]}
+                          alt="Atual"
+                          className="w-full aspect-[3/4] object-cover"
+                        />
+                        <div className="p-2 text-center">
+                          <p className="text-[10px] font-black text-orange-400">
+                            ATUAL • {formatDateBR(latestPhotoAssess.dateISO)}
+                          </p>
+                          <p className="text-[10px] font-bold text-white">
+                            {latestPhotoAssess.weightKg} kg
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {canAddAssessment && onDeleteAssessment && assessments.length > 0 && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onDeleteAssessment(latest.id)}
+                      className="text-[10px] text-neutral-500 hover:text-red-400 flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Remover última avaliação
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-neutral-500 text-center py-2">
+                Nenhuma avaliação física registrada ainda.
+              </p>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Muscle Recovery Heatmap + Dated Injury Alerts (JEFIT Screenshot #3) */}
       <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
         <div className="flex items-center justify-between">
@@ -618,6 +850,17 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           })
         )}
       </div>
+      {showAssessmentModal && onAddAssessment && (
+        <AssessmentModal
+          studentName={student.name}
+          initialWeightKg={student.bodyWeightKg}
+          onSave={(a) => {
+            onAddAssessment(a);
+            setShowAssessmentModal(false);
+          }}
+          onClose={() => setShowAssessmentModal(false)}
+        />
+      )}
     </div>
   );
 };

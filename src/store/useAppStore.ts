@@ -3,6 +3,8 @@ import {
   AppThemeConfig,
   AuthSession,
   BillingCycle,
+  BodyAssessment,
+  CheckInRecord,
   CustomAnatomyModels,
   Exercise,
   InjuryRecord,
@@ -11,8 +13,10 @@ import {
   MembershipStatus,
   MuscleGroup,
   PaymentMethod,
+  PixConfig,
   Student,
   StudentMembership,
+  StudentWorkoutSplit,
   TrainerAccount,
   UserProfile,
   WorkoutExerciseTarget,
@@ -31,6 +35,7 @@ import {
   getPlanById,
   reconcileMembershipCycles,
 } from '../utils/billing';
+import { hashPasswordSync, verifyPasswordSync } from '../utils/security';
 import { isCloudEnabled, supabase } from '../lib/supabase';
 
 const STORAGE_KEY = 'crosstraining_coach_v5_auth';
@@ -89,6 +94,87 @@ const INITIAL_STUDENTS: Student[] = [
       { exerciseId: 'peck-deck-voador', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 40 },
       { exerciseId: 'puxada-alta-frente', sets: 4, reps: 10, restSeconds: 75, targetWeightKg: 45 },
       { exerciseId: 'triceps-pulley-corda', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
+    ],
+    activeSplitId: 'split-lucas-a',
+    workoutSplits: [
+      {
+        id: 'split-lucas-a',
+        label: 'A',
+        title: 'Peito, Ombros & Tríceps',
+        exercises: [
+          { exerciseId: 'supino-reto-barra', sets: 4, reps: 10, restSeconds: 90, targetWeightKg: 54 },
+          { exerciseId: 'supino-inclinado-halteres', sets: 3, reps: 10, restSeconds: 90, targetWeightKg: 20 },
+          { exerciseId: 'peck-deck-voador', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 40 },
+          { exerciseId: 'desenvolvimento-halteres', sets: 3, reps: 10, restSeconds: 75, targetWeightKg: 16 },
+          { exerciseId: 'triceps-pulley-corda', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
+        ],
+      },
+      {
+        id: 'split-lucas-b',
+        label: 'B',
+        title: 'Costas & Bíceps',
+        exercises: [
+          { exerciseId: 'puxada-alta-frente', sets: 4, reps: 10, restSeconds: 75, targetWeightKg: 45 },
+          { exerciseId: 'remada-baixa-triangulo', sets: 4, reps: 10, restSeconds: 75, targetWeightKg: 40 },
+          { exerciseId: 'rosca-direta-barra', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 24 },
+          { exerciseId: 'rosca-martelo-halteres', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 12 },
+        ],
+      },
+      {
+        id: 'split-lucas-c',
+        label: 'C',
+        title: 'Pernas & Panturrilhas',
+        exercises: [
+          { exerciseId: 'agachamento-livre-barra', sets: 4, reps: 8, restSeconds: 120, targetWeightKg: 70 },
+          { exerciseId: 'leg-press-45', sets: 4, reps: 12, restSeconds: 90, targetWeightKg: 160 },
+          { exerciseId: 'cadeira-extensora', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 45 },
+          { exerciseId: 'panturrilha-em-pe', sets: 4, reps: 15, restSeconds: 45, targetWeightKg: 50 },
+        ],
+      },
+    ],
+    assessments: [
+      {
+        id: 'assess-lucas-2',
+        dateISO: daysAgoISO(3),
+        weightKg: 78.4,
+        heightCm: 178,
+        bmi: 24.7,
+        bodyFatPct: 14.8,
+        measurements: {
+          chestCm: 103.5,
+          waistCm: 81.0,
+          abdomenCm: 84.0,
+          leftArmCm: 37.5,
+          rightArmCm: 37.8,
+          leftThighCm: 58.0,
+          rightThighCm: 58.2,
+          calfCm: 38.5,
+        },
+        notes: 'Ótimo ganho de massa magra no peitoral e braços, mantendo cintura baixa.',
+      },
+      {
+        id: 'assess-lucas-1',
+        dateISO: daysAgoISO(33),
+        weightKg: 76.5,
+        heightCm: 178,
+        bmi: 24.1,
+        bodyFatPct: 16.2,
+        measurements: {
+          chestCm: 100.8,
+          waistCm: 83.2,
+          abdomenCm: 86.5,
+          leftArmCm: 36.2,
+          rightArmCm: 36.4,
+          leftThighCm: 56.5,
+          rightThighCm: 56.8,
+          calfCm: 38.0,
+        },
+        notes: 'Avaliação inicial de entrada na periodização de hipertrofia.',
+      },
+    ],
+    checkIns: [
+      { id: 'chk-1', dateISO: daysAgoISO(1), method: 'app' },
+      { id: 'chk-2', dateISO: daysAgoISO(3), method: 'app' },
     ],
     membership: createInitialMembership({
       studentId: 'student-1',
@@ -202,6 +288,12 @@ const DEFAULT_PROFILE: UserProfile = {
   weeklyGoalDays: 5,
 };
 
+const DEFAULT_PIX_CONFIG: PixConfig = {
+  pixKey: 'financeiro@crosstraining.com.br',
+  merchantName: 'CROSSTRAINING ACADEMIA',
+  merchantCity: 'SAO PAULO',
+};
+
 function trainerToRow(t: TrainerAccount) {
   return {
     id: t.id,
@@ -248,6 +340,9 @@ function studentToRow(s: Student) {
     weight_history: s.weightHistory,
     injuries: s.injuries,
     membership: s.membership || null,
+    assessments: s.assessments || [],
+    workout_splits: s.workoutSplits || [],
+    check_ins: s.checkIns || [],
     updated_at: new Date().toISOString(),
   };
 }
@@ -256,6 +351,18 @@ function rowToStudent(row: Record<string, unknown>): Student {
   const defaultMap = new Map(INITIAL_STUDENTS.map((s) => [s.id, s]));
   const def = defaultMap.get(String(row.id));
   const rawMembership = (row.membership as StudentMembership | null | undefined) || def?.membership;
+  const rawSplits =
+    Array.isArray(row.workout_splits) && row.workout_splits.length > 0
+      ? (row.workout_splits as StudentWorkoutSplit[])
+      : def?.workoutSplits;
+  const rawAssessments =
+    Array.isArray(row.assessments) && row.assessments.length > 0
+      ? (row.assessments as BodyAssessment[])
+      : def?.assessments || [];
+  const rawCheckIns =
+    Array.isArray(row.check_ins) && row.check_ins.length > 0
+      ? (row.check_ins as CheckInRecord[])
+      : def?.checkIns || [];
   return {
     id: String(row.id),
     name: String(row.name || 'Aluno'),
@@ -277,6 +384,10 @@ function rowToStudent(row: Record<string, unknown>): Student {
       ? (row.weight_history as Student['weightHistory'])
       : [],
     injuries: Array.isArray(row.injuries) ? (row.injuries as InjuryRecord[]) : [],
+    workoutSplits: rawSplits,
+    activeSplitId: rawSplits?.[0]?.id,
+    assessments: rawAssessments,
+    checkIns: rawCheckIns,
     membership: rawMembership
       ? reconcileMembershipCycles(String(row.id), rawMembership, DEFAULT_MEMBERSHIP_PLANS)
       : undefined,
@@ -329,6 +440,7 @@ interface PersistedState {
   profile: UserProfile;
   exerciseGoals: Record<string, number>;
   membershipPlans: MembershipPlan[];
+  pixConfig: PixConfig;
 }
 
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
@@ -356,6 +468,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
       'leg-press-45': 220,
     },
     membershipPlans: DEFAULT_MEMBERSHIP_PLANS,
+    pixConfig: DEFAULT_PIX_CONFIG,
   };
 
   try {
@@ -389,6 +502,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
         ...base,
         ...parsed,
         membershipPlans: loadedMembershipPlans,
+        pixConfig: parsed.pixConfig || DEFAULT_PIX_CONFIG,
         ownerUsername: parsed.ownerUsername || 'gestor',
         ownerPassword: parsed.ownerPassword || '123456',
         devUsername: parsed.devUsername || 'dev',
@@ -674,7 +788,7 @@ export function useAppStore() {
       }
 
       // 1. Developer account (hidden, total access)
-      if (u === state.devUsername.toLowerCase() && p === state.devPassword) {
+      if (u === state.devUsername.toLowerCase() && verifyPasswordSync(p, state.devPassword)) {
         setState((prev) => ({
           ...prev,
           authSession: { role: 'developer', userId: 'dev-root', displayName: 'Desenvolvedor' },
@@ -683,17 +797,17 @@ export function useAppStore() {
       }
 
       // 2. Gym Owner / Manager account (all gym permissions, NO Dev Studio)
-      if (u === state.ownerUsername.toLowerCase() && p === state.ownerPassword) {
+      if (u === state.ownerUsername.toLowerCase() && verifyPasswordSync(p, state.ownerPassword)) {
         setState((prev) => ({
           ...prev,
-          authSession: { role: 'owner', userId: 'owner-root', displayName: 'Proprietário' },
+          authSession: { role: 'owner', userId: 'owner-root', displayName: prev.profile.name || 'Proprietário' },
         }));
         return { ok: true };
       }
 
       // 3. Trainer account (sees ONLY students assigned to them!)
       const matchedTrainer = state.trainers.find(
-        (t) => t.username.toLowerCase() === u && t.password === p
+        (t) => t.username.toLowerCase() === u && verifyPasswordSync(p, t.password)
       );
       if (matchedTrainer) {
         const assigned = state.students.filter((s) => s.trainerId === matchedTrainer.id);
@@ -712,7 +826,7 @@ export function useAppStore() {
 
       // 4. Student account (sees ONLY their own workout, progress & profile!)
       const matchedStudent = state.students.find(
-        (s) => s.username.toLowerCase() === u && s.password === p
+        (s) => s.username.toLowerCase() === u && verifyPasswordSync(p, s.password)
       );
       if (matchedStudent) {
         setState((prev) => ({
@@ -741,7 +855,7 @@ export function useAppStore() {
     setState((prev) => ({
       ...prev,
       devUsername: username.trim().toLowerCase(),
-      devPassword: password.trim(),
+      devPassword: hashPasswordSync(password.trim()),
     }));
   }, []);
 
@@ -750,7 +864,7 @@ export function useAppStore() {
     setState((prev) => ({
       ...prev,
       ownerUsername: username.trim().toLowerCase(),
-      ownerPassword: password.trim(),
+      ownerPassword: hashPasswordSync(password.trim()),
     }));
   }, []);
 
@@ -769,7 +883,7 @@ export function useAppStore() {
       const created: TrainerAccount = {
         ...trainer,
         username: trainer.username.trim().toLowerCase(),
-        password: trainer.password.trim() || '123456',
+        password: hashPasswordSync(trainer.password.trim() || '123456'),
         mustChangePassword: trainer.mustChangePassword ?? true,
         id: `trainer-${Date.now()}`,
       };
@@ -855,7 +969,7 @@ export function useAppStore() {
         const newStudent: Student = {
           ...studentFields,
           username: studentFields.username.trim().toLowerCase(),
-          password: studentFields.password.trim() || '123456',
+          password: hashPasswordSync(studentFields.password.trim() || '123456'),
           mustChangePassword: studentFields.mustChangePassword ?? true,
           id: newId,
           customWorkoutTitle: `Treino Personalizado — ${studentFields.name.split(' ')[0]}`,
@@ -864,6 +978,17 @@ export function useAppStore() {
           ],
           injuries: [],
           enabledExercises: [],
+          workoutSplits: [
+            {
+              id: `split-${newId}-a`,
+              label: 'A',
+              title: 'Treino Principal',
+              exercises: [],
+            },
+          ],
+          activeSplitId: `split-${newId}-a`,
+          assessments: [],
+          checkIns: [],
           membership,
         };
         syncStudentToCloud(newStudent);
@@ -1048,10 +1173,11 @@ export function useAppStore() {
     (studentId: string, newPassword: string, forceChangeOnNextLogin = true) => {
       const clean = newPassword.trim();
       if (clean.length < 4) return;
+      const hashed = hashPasswordSync(clean);
       setState((prev) => {
         const nextStudents = prev.students.map((s) =>
           s.id === studentId
-            ? { ...s, password: clean, mustChangePassword: forceChangeOnNextLogin }
+            ? { ...s, password: hashed, mustChangePassword: forceChangeOnNextLogin }
             : s
         );
         const updated = nextStudents.find((s) => s.id === studentId);
@@ -1066,10 +1192,11 @@ export function useAppStore() {
     (trainerId: string, newPassword: string, forceChangeOnNextLogin = true) => {
       const clean = newPassword.trim();
       if (clean.length < 4) return;
+      const hashed = hashPasswordSync(clean);
       setState((prev) => {
         const nextTrainers = prev.trainers.map((t) =>
           t.id === trainerId
-            ? { ...t, password: clean, mustChangePassword: forceChangeOnNextLogin }
+            ? { ...t, password: hashed, mustChangePassword: forceChangeOnNextLogin }
             : t
         );
         const updated = nextTrainers.find((t) => t.id === trainerId);
@@ -1265,20 +1392,28 @@ export function useAppStore() {
         const nextStudents = prev.students.map((s) => {
           if (s.id !== studentId) return s;
           const exists = s.enabledExercises.some((e) => e.exerciseId === exercise.id);
+          const nextEnabled = exists
+            ? s.enabledExercises.filter((e) => e.exerciseId !== exercise.id)
+            : [
+                ...s.enabledExercises,
+                {
+                  exerciseId: exercise.id,
+                  sets: exercise.defaultSets,
+                  reps: exercise.defaultReps,
+                  restSeconds: exercise.defaultRestSeconds,
+                  targetWeightKg: exercise.defaultWeightKg,
+                },
+              ];
+          const activeSplitId = s.activeSplitId || s.workoutSplits?.[0]?.id;
+          const nextSplits = s.workoutSplits?.length
+            ? s.workoutSplits.map((sp) =>
+                sp.id === activeSplitId ? { ...sp, exercises: nextEnabled } : sp
+              )
+            : s.workoutSplits;
           return {
             ...s,
-            enabledExercises: exists
-              ? s.enabledExercises.filter((e) => e.exerciseId !== exercise.id)
-              : [
-                  ...s.enabledExercises,
-                  {
-                    exerciseId: exercise.id,
-                    sets: exercise.defaultSets,
-                    reps: exercise.defaultReps,
-                    restSeconds: exercise.defaultRestSeconds,
-                    targetWeightKg: exercise.defaultWeightKg,
-                  },
-                ],
+            enabledExercises: nextEnabled,
+            workoutSplits: nextSplits,
           };
         });
         const updated = nextStudents.find((s) => s.id === studentId);
@@ -1294,11 +1429,19 @@ export function useAppStore() {
       setState((prev) => {
         const nextStudents = prev.students.map((s) => {
           if (s.id !== studentId) return s;
+          const nextEnabled = s.enabledExercises.map((item) =>
+            item.exerciseId === exerciseId ? { ...item, ...patch } : item
+          );
+          const activeSplitId = s.activeSplitId || s.workoutSplits?.[0]?.id;
+          const nextSplits = s.workoutSplits?.length
+            ? s.workoutSplits.map((sp) =>
+                sp.id === activeSplitId ? { ...sp, exercises: nextEnabled } : sp
+              )
+            : s.workoutSplits;
           return {
             ...s,
-            enabledExercises: s.enabledExercises.map((item) =>
-              item.exerciseId === exerciseId ? { ...item, ...patch } : item
-            ),
+            enabledExercises: nextEnabled,
+            workoutSplits: nextSplits,
           };
         });
         const updated = nextStudents.find((s) => s.id === studentId);
@@ -1307,6 +1450,186 @@ export function useAppStore() {
       });
     },
     [syncStudentToCloud]
+  );
+
+  // ================= PIX CONFIG, SPLITS (A/B/C/D/E), ASSESSMENTS & CHECK-IN =================
+  const updatePixConfig = useCallback((patch: Partial<PixConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      pixConfig: { ...prev.pixConfig, ...patch },
+    }));
+  }, []);
+
+  const selectStudentSplit = useCallback(
+    (studentId: string, splitId: string) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId || !s.workoutSplits) return s;
+          const target = s.workoutSplits.find((sp) => sp.id === splitId);
+          if (!target) return s;
+          return {
+            ...s,
+            activeSplitId: target.id,
+            customWorkoutTitle: `Treino ${target.label} — ${target.title}`,
+            enabledExercises: target.exercises,
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const addStudentSplit = useCallback(
+    (studentId: string, title: string) => {
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId) return s;
+          const existing: StudentWorkoutSplit[] = s.workoutSplits?.length
+            ? s.workoutSplits
+            : [
+                {
+                  id: `split-${s.id}-a`,
+                  label: 'A',
+                  title: s.customWorkoutTitle || 'Treino Principal',
+                  exercises: s.enabledExercises,
+                },
+              ];
+          const used = new Set(existing.map((sp) => sp.label));
+          const nextLabel = letters.find((l) => !used.has(l)) || String(existing.length + 1);
+          const created: StudentWorkoutSplit = {
+            id: `split-${Date.now()}`,
+            label: nextLabel,
+            title: title.trim() || `Divisão ${nextLabel}`,
+            exercises: [],
+          };
+          return {
+            ...s,
+            workoutSplits: [...existing, created],
+            activeSplitId: created.id,
+            customWorkoutTitle: `Treino ${created.label} — ${created.title}`,
+            enabledExercises: [],
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const deleteStudentSplit = useCallback(
+    (studentId: string, splitId: string) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId || !s.workoutSplits || s.workoutSplits.length <= 1) return s;
+          const remaining = s.workoutSplits.filter((sp) => sp.id !== splitId);
+          const nextActive = remaining[0];
+          return {
+            ...s,
+            workoutSplits: remaining,
+            activeSplitId: nextActive.id,
+            customWorkoutTitle: `Treino ${nextActive.label} — ${nextActive.title}`,
+            enabledExercises: nextActive.exercises,
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const addBodyAssessment = useCallback(
+    (studentId: string, assessment: Omit<BodyAssessment, 'id' | 'bmi'>) => {
+      const heightM = Math.max(1.0, assessment.heightCm / 100);
+      const bmi = Number((assessment.weightKg / (heightM * heightM)).toFixed(1));
+      const full: BodyAssessment = {
+        ...assessment,
+        id: `assess-${Date.now()}`,
+        bmi,
+      };
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId) return s;
+          return {
+            ...s,
+            bodyWeightKg: assessment.weightKg,
+            weightHistory: [
+              ...s.weightHistory,
+              { dateISO: assessment.dateISO, weightKg: assessment.weightKg },
+            ],
+            assessments: [full, ...(s.assessments || [])],
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const deleteBodyAssessment = useCallback(
+    (studentId: string, assessmentId: string) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId
+            ? {
+                ...s,
+                assessments: (s.assessments || []).filter((a) => a.id !== assessmentId),
+              }
+            : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const registerCheckIn = useCallback(
+    (studentId: string, method: 'app' | 'qr' = 'app'): { ok: boolean; message: string } => {
+      const student = state.students.find((s) => s.id === studentId);
+      if (!student) return { ok: false, message: 'Aluno não encontrado.' };
+      if (
+        student.membership?.status === 'trancada' ||
+        student.membership?.status === 'cancelada'
+      ) {
+        return {
+          ok: false,
+          message: 'Check-in bloqueado: matrícula trancada ou cancelada. Procure a recepção.',
+        };
+      }
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const alreadyCheckedIn = (student.checkIns || []).some(
+        (c) => c.dateISO.slice(0, 10) === todayKey
+      );
+      if (alreadyCheckedIn) {
+        return { ok: true, message: 'Você já realizou check-in hoje!' };
+      }
+      const rec: CheckInRecord = {
+        id: `chk-${Date.now()}`,
+        dateISO: new Date().toISOString(),
+        method,
+      };
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId ? { ...s, checkIns: [rec, ...(s.checkIns || [])] } : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+      return { ok: true, message: 'Check-in registrado com sucesso! Bom treino!' };
+    },
+    [state.students, syncStudentToCloud]
   );
 
   const applyPlanToStudent = useCallback(
@@ -1669,6 +1992,13 @@ export function useAppStore() {
     markChargePaid,
     generateNextStudentCharge,
     updateStudentMembershipSettings,
+    updatePixConfig,
+    selectStudentSplit,
+    addStudentSplit,
+    deleteStudentSplit,
+    addBodyAssessment,
+    deleteBodyAssessment,
+    registerCheckIn,
     updateStudentAvatar,
     updateTheme,
     updateCustomAnatomy,

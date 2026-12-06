@@ -20,6 +20,7 @@ import {
   MembershipPlan,
   MembershipStatus,
   PaymentMethod,
+  PixConfig,
   Student,
   TrainerAccount,
 } from '../types';
@@ -48,6 +49,8 @@ interface OwnerTabProps {
   activeStudent: Student;
   totalSessions: number;
   membershipPlans: MembershipPlan[];
+  pixConfig: PixConfig;
+  onUpdatePixConfig: (patch: Partial<PixConfig>) => void;
   onUpdateOwnerName: (name: string) => void;
   onUpdateGymName: (name: string) => void;
   onUpdateLogo: (url: string | undefined) => void;
@@ -115,6 +118,8 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   activeStudent,
   totalSessions,
   membershipPlans,
+  pixConfig,
+  onUpdatePixConfig,
   onUpdateOwnerName,
   onUpdateGymName,
   onUpdateLogo,
@@ -156,6 +161,16 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   const [editingPlanId, setEditingPlanId] = useState<BillingCycle | null>(null);
   const [editingPlanPrice, setEditingPlanPrice] = useState('');
   const [membershipModalStudentId, setMembershipModalStudentId] = useState<string | null>(null);
+  const [pixKeyInput, setPixKeyInput] = useState(pixConfig.pixKey);
+  const [pixCityInput, setPixCityInput] = useState(pixConfig.merchantCity);
+  const [pixSaved, setPixSaved] = useState(false);
+
+  const todayCheckInsCount = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return students.filter((s) =>
+      (s.checkIns || []).some((c) => c.dateISO.slice(0, 10) === today)
+    ).length;
+  }, [students]);
 
   const membershipModalStudent = useMemo(
     () => students.find((s) => s.id === membershipModalStudentId) || null,
@@ -319,6 +334,52 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               </p>
             </div>
           </div>
+
+          {/* Academy PIX Key Configuration */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onUpdatePixConfig({
+                pixKey: pixKeyInput.trim(),
+                merchantName: gymName.trim() || 'CROSSTRAINING',
+                merchantCity: pixCityInput.trim() || 'SAO PAULO',
+              });
+              setPixSaved(true);
+              setTimeout(() => setPixSaved(false), 2000);
+            }}
+            className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-black uppercase tracking-wider text-orange-500">
+                Chave PIX da Academia (QR Code Automático)
+              </p>
+              <span className="text-[10px] font-bold text-neutral-400">
+                Check-ins hoje: <strong className="text-white">{todayCheckInsCount}</strong>
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={pixKeyInput}
+                onChange={(e) => setPixKeyInput(e.target.value)}
+                placeholder="CPF, CNPJ, Email ou Celular PIX"
+                className="col-span-2 px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+              <input
+                type="text"
+                value={pixCityInput}
+                onChange={(e) => setPixCityInput(e.target.value)}
+                placeholder="Cidade"
+                className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2 rounded-xl bg-neutral-900 hover:bg-orange-500 hover:text-black border border-neutral-700 text-white text-[11px] font-black transition-colors"
+            >
+              {pixSaved ? 'Chave PIX Salva!' : 'Salvar Chave PIX para Cobranças'}
+            </button>
+          </form>
 
           {/* 6 Membership Plans Catalog */}
           <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3">
@@ -988,6 +1049,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
         <MembershipModal
           student={membershipModalStudent}
           plans={membershipPlans}
+          pixConfig={pixConfig}
           onClose={() => setMembershipModalStudentId(null)}
           onEnrollOrChangePlan={onEnrollOrChangeStudentPlan}
           onMarkChargePaid={onMarkChargePaid}

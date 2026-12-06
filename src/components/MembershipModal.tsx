@@ -9,18 +9,22 @@ import {
   PauseCircle,
   PlayCircle,
   Plus,
+  QrCode,
   RefreshCw,
   ShieldAlert,
   X,
   XCircle,
 } from 'lucide-react';
 import {
+  BillingCharge,
   BillingCycle,
   MembershipPlan,
   MembershipStatus,
   PaymentMethod,
+  PixConfig,
   Student,
 } from '../types';
+import { PixQrModal } from './PixQrModal';
 import {
   addBillingCycle,
   formatBRL,
@@ -31,6 +35,7 @@ import {
 interface MembershipModalProps {
   student: Student;
   plans: MembershipPlan[];
+  pixConfig: PixConfig;
   onClose: () => void;
   onEnrollOrChangePlan: (
     studentId: string,
@@ -101,6 +106,7 @@ export function getStatusLabel(status: MembershipStatus): string {
 export const MembershipModal: React.FC<MembershipModalProps> = ({
   student,
   plans,
+  pixConfig,
   onClose,
   onEnrollOrChangePlan,
   onMarkChargePaid,
@@ -131,6 +137,7 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [pixCharge, setPixCharge] = useState<BillingCharge | null>(null);
 
   const selectedPlan = useMemo(
     () => getPlanById(plans, selectedPlanId),
@@ -586,6 +593,15 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
                             </button>
                             <button
                               type="button"
+                              onClick={() => setPixCharge(ch)}
+                              className="px-3 py-2 rounded-xl bg-neutral-900 border border-orange-500/40 text-orange-400 hover:bg-orange-500 hover:text-black font-black text-[11px] flex items-center gap-1"
+                              title="Gerar QR Code PIX Copia e Cola"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              PIX
+                            </button>
+                            <button
+                              type="button"
                               onClick={() =>
                                 handleCopyChargeMessage(
                                   ch.id,
@@ -630,6 +646,18 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
           )}
         </div>
       </div>
+
+      {pixCharge && membership && (
+        <PixQrModal
+          studentName={student.name}
+          enrollmentCode={membership.enrollmentCode}
+          cycleLabel={pixCharge.cycleLabel}
+          amountBRL={pixCharge.amountBRL}
+          dueDateISO={pixCharge.dueDateISO}
+          pixConfig={pixConfig}
+          onClose={() => setPixCharge(null)}
+        />
+      )}
     </div>
   );
 };

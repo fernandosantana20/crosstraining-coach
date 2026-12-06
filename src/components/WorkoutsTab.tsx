@@ -14,6 +14,7 @@ import {
   UserCheck,
   AlertTriangle,
   CreditCard,
+  MapPin,
 } from 'lucide-react';
 import {
   Exercise,
@@ -37,6 +38,8 @@ interface WorkoutsTabProps {
   onStartWorkout: (planName: string, day: WorkoutDay) => void;
   onCreatePlan: (plan: WorkoutPlan) => void;
   onInspectExercise: (ex: Exercise) => void;
+  onSelectSplit?: (splitId: string) => void;
+  onCheckIn?: () => { ok: boolean; message: string };
 }
 
 export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
@@ -50,9 +53,12 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   onStartWorkout,
   onCreatePlan,
   onInspectExercise,
+  onSelectSplit,
+  onCheckIn,
 }) => {
   const [expandedDayId, setExpandedDayId] = useState<string>(activePlan.days[0]?.id || '');
   const [showBuilder, setShowBuilder] = useState(false);
+  const [checkInMsg, setCheckInMsg] = useState<string | null>(null);
 
   const [planName, setPlanName] = useState('');
   const [dayTitle, setDayTitle] = useState('Meu Treino Personalizado');
@@ -262,10 +268,75 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Daily Gym Check-in Button */}
+        {onCheckIn && (() => {
+          const todayKey = new Date().toISOString().slice(0, 10);
+          const todayCheck = (activeStudent.checkIns || []).find(
+            (c) => c.dateISO.slice(0, 10) === todayKey
+          );
+          const timeLabel = todayCheck
+            ? new Date(todayCheck.dateISO).toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : null;
+          return (
+            <div className="pt-1">
+              {todayCheck ? (
+                <div className="w-full py-2 px-3 rounded-xl bg-orange-500/15 border border-orange-500/40 text-orange-300 text-[11px] font-black flex items-center justify-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-orange-500" />
+                  Check-in na academia realizado hoje às {timeLabel}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = onCheckIn();
+                    setCheckInMsg(res.message);
+                    setTimeout(() => setCheckInMsg(null), 3500);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-black hover:bg-neutral-900 border border-neutral-700 hover:border-orange-500 text-white text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-orange-500" />
+                  Fazer Check-in na Academia
+                </button>
+              )}
+              {checkInMsg && (
+                <p className="text-[10px] font-bold text-orange-400 text-center mt-1">
+                  {checkInMsg}
+                </p>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Student's Personalized Workout Card (Enabled by Trainer) */}
       <div className="p-4 rounded-3xl bg-neutral-950 border-2 border-orange-500 space-y-3 shadow-lg shadow-orange-500/10">
+        {/* Split Selector (Treino A / B / C) when student has multiple splits */}
+        {onSelectSplit && (activeStudent.workoutSplits?.length || 0) > 1 && (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {activeStudent.workoutSplits!.map((sp) => {
+              const isAct =
+                sp.id === (activeStudent.activeSplitId || activeStudent.workoutSplits![0].id);
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => onSelectSplit(sp.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 transition-all ${
+                    isAct
+                      ? 'bg-orange-500 text-black border-orange-400'
+                      : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                  }`}
+                >
+                  Treino {sp.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-orange-500 text-black">
             <UserCheck className="w-3 h-3" />

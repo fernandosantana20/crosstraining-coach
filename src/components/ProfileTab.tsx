@@ -9,10 +9,13 @@ import {
   Pencil,
   CreditCard,
   Calendar,
+  QrCode,
 } from 'lucide-react';
 import {
   AppRole,
+  BillingCharge,
   MembershipPlan,
+  PixConfig,
   Student,
   TrainerAccount,
   UserProfile,
@@ -20,6 +23,7 @@ import {
 import { ImageEditorModal } from './ImageEditorModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { getStatusBadgeClasses, getStatusLabel } from './MembershipModal';
+import { PixQrModal } from './PixQrModal';
 import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
 
 interface ProfileTabProps {
@@ -32,6 +36,7 @@ interface ProfileTabProps {
   totalExercises: number;
   totalStudents: number;
   membershipPlans: MembershipPlan[];
+  pixConfig: PixConfig;
   onUpdateTrainerAvatar: (url: string) => void;
   onUpdateStudentAvatar: (url: string) => void;
   onUpdateTrainerInfo: (patch: Partial<TrainerAccount>) => void;
@@ -50,6 +55,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   totalExercises,
   totalStudents,
   membershipPlans,
+  pixConfig,
   onUpdateTrainerAvatar,
   onUpdateStudentAvatar,
   onUpdateTrainerInfo,
@@ -61,6 +67,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [editingSelfInfo, setEditingSelfInfo] = useState(false);
   const [ownerNameInput, setOwnerNameInput] = useState(profile.name);
   const [ownerSaved, setOwnerSaved] = useState(false);
+  const [pixCharge, setPixCharge] = useState<BillingCharge | null>(null);
 
   const isStudent = role === 'student';
   const isTrainer = role === 'trainer';
@@ -310,23 +317,35 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                         Venc.: {formatDateBR(ch.dueDateISO)}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-black text-white">{formatBRL(ch.amountBRL)}</p>
-                      <span
-                        className={`text-[9px] font-bold ${
-                          ch.status === 'pago'
-                            ? 'text-orange-400'
+                    <div className="flex items-center gap-2">
+                      {ch.status !== 'pago' && ch.status !== 'cancelado' && (
+                        <button
+                          type="button"
+                          onClick={() => setPixCharge(ch)}
+                          className="px-2.5 py-1 rounded-lg bg-orange-500 text-black text-[10px] font-black flex items-center gap-1"
+                        >
+                          <QrCode className="w-3 h-3" />
+                          Pagar PIX
+                        </button>
+                      )}
+                      <div className="text-right">
+                        <p className="font-black text-white">{formatBRL(ch.amountBRL)}</p>
+                        <span
+                          className={`text-[9px] font-bold ${
+                            ch.status === 'pago'
+                              ? 'text-orange-400'
+                              : ch.status === 'atrasado'
+                              ? 'text-red-400'
+                              : 'text-neutral-300'
+                          }`}
+                        >
+                          {ch.status === 'pago'
+                            ? 'Pago'
                             : ch.status === 'atrasado'
-                            ? 'text-red-400'
-                            : 'text-neutral-300'
-                        }`}
-                      >
-                        {ch.status === 'pago'
-                          ? 'Pago'
-                          : ch.status === 'atrasado'
-                          ? 'Atrasado'
-                          : 'Pendente'}
-                      </span>
+                            ? 'Atrasado'
+                            : 'Pendente'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -403,6 +422,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             setEditingSelfInfo(false);
           }}
           onClose={() => setEditingSelfInfo(false)}
+        />
+      )}
+      {pixCharge && activeStudent.membership && (
+        <PixQrModal
+          studentName={activeStudent.name}
+          enrollmentCode={activeStudent.membership.enrollmentCode}
+          cycleLabel={pixCharge.cycleLabel}
+          amountBRL={pixCharge.amountBRL}
+          dueDateISO={pixCharge.dueDateISO}
+          pixConfig={pixConfig}
+          onClose={() => setPixCharge(null)}
         />
       )}
     </div>

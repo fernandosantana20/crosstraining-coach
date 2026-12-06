@@ -393,6 +393,8 @@ export default function App() {
               activeStudent={store.activeStudent}
               totalSessions={store.sessions.length}
               membershipPlans={store.membershipPlans}
+              pixConfig={store.pixConfig}
+              onUpdatePixConfig={store.updatePixConfig}
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
               onUpdateLogo={(appLogoUrl) => store.updateTheme({ appLogoUrl })}
@@ -438,6 +440,9 @@ export default function App() {
               onUpdateStudentGender={store.updateStudentGender}
               onToggleExercise={store.toggleStudentExercise}
               onUpdateExerciseTarget={store.updateStudentExerciseTarget}
+              onSelectSplit={store.selectStudentSplit}
+              onAddSplit={store.addStudentSplit}
+              onDeleteSplit={store.deleteStudentSplit}
               onApplyPresetToStudent={store.applyPlanToStudent}
               onStartStudentWorkout={(student, day) =>
                 setRunningWorkout({
@@ -489,6 +494,10 @@ export default function App() {
               }
               onCreatePlan={store.addCustomPlan}
               onInspectExercise={handleOpenExercise}
+              onSelectSplit={(splitId) =>
+                store.selectStudentSplit(store.activeStudent.id, splitId)
+              }
+              onCheckIn={() => store.registerCheckIn(store.activeStudent.id, 'app')}
             />
           )}
 
@@ -499,12 +508,19 @@ export default function App() {
               sessions={store.activeStudentSessions}
               exercises={store.exercises}
               recovery={recovery}
+              canAddAssessment={!isStudentMode || isPreviewingStudent}
               onLogWeight={(kg) => store.logBodyWeight(store.activeStudent.id, kg)}
               onAddInjury={(muscle, note) =>
                 store.addInjury(store.activeStudent.id, muscle, note)
               }
               onToggleInjury={(injuryId) =>
                 store.toggleInjuryActive(store.activeStudent.id, injuryId)
+              }
+              onAddAssessment={(assessment) =>
+                store.addBodyAssessment(store.activeStudent.id, assessment)
+              }
+              onDeleteAssessment={(assessmentId) =>
+                store.deleteBodyAssessment(store.activeStudent.id, assessmentId)
               }
             />
           )}
@@ -522,6 +538,7 @@ export default function App() {
               totalExercises={store.exercises.length}
               totalStudents={store.visibleStudents.length}
               membershipPlans={store.membershipPlans}
+              pixConfig={store.pixConfig}
               onUpdateTrainerAvatar={(url) =>
                 store.updateTrainer(store.activeTrainer.id, { avatarUrl: url })
               }

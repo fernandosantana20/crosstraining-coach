@@ -237,6 +237,51 @@ export interface StudentMembership {
   charges: BillingCharge[];
 }
 
+export interface PixConfig {
+  pixKey: string;
+  merchantName: string;
+  merchantCity: string;
+}
+
+export interface BodyMeasurements {
+  chestCm?: number;
+  waistCm?: number;
+  abdomenCm?: number;
+  hipCm?: number;
+  leftArmCm?: number;
+  rightArmCm?: number;
+  leftThighCm?: number;
+  rightThighCm?: number;
+  calfCm?: number;
+}
+
+export interface BodyAssessment {
+  id: string;
+  dateISO: string;
+  weightKg: number;
+  heightCm: number;
+  bmi: number;
+  bodyFatPct?: number;
+  measurements: BodyMeasurements;
+  notes?: string;
+  frontPhotoUrl?: string;
+  sidePhotoUrl?: string;
+  backPhotoUrl?: string;
+}
+
+export interface StudentWorkoutSplit {
+  id: string;
+  label: string; // e.g., 'A', 'B', 'C', 'D', 'E'
+  title: string; // e.g., 'Peito & Tríceps'
+  exercises: WorkoutExerciseTarget[];
+}
+
+export interface CheckInRecord {
+  id: string;
+  dateISO: string;
+  method: 'app' | 'qr';
+}
+
 export interface Student {
   id: string;
   name: string;
@@ -254,6 +299,10 @@ export interface Student {
   injuries: InjuryRecord[];
   enabledExercises: WorkoutExerciseTarget[];
   customWorkoutTitle: string;
+  workoutSplits?: StudentWorkoutSplit[];
+  activeSplitId?: string;
+  assessments?: BodyAssessment[];
+  checkIns?: CheckInRecord[];
   membership?: StudentMembership;
 }
 

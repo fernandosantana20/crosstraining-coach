@@ -50,6 +50,9 @@ interface TrainerTabProps {
     exerciseId: string,
     patch: Partial<WorkoutExerciseTarget>
   ) => void;
+  onSelectSplit?: (studentId: string, splitId: string) => void;
+  onAddSplit?: (studentId: string, title: string) => void;
+  onDeleteSplit?: (studentId: string, splitId: string) => void;
   onApplyPresetToStudent: (
     studentId: string,
     title: string,
@@ -75,12 +78,17 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onUpdateStudentGender,
   onToggleExercise,
   onUpdateExerciseTarget,
+  onSelectSplit,
+  onAddSplit,
+  onDeleteSplit,
   onApplyPresetToStudent,
   onStartStudentWorkout,
   onInspectExercise,
 }) => {
   const [showNewStudent, setShowNewStudent] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [showNewSplit, setShowNewSplit] = useState(false);
+  const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'Todos' | MuscleGroup>('Todos');
@@ -316,6 +324,90 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
           <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-300">
             <span className="font-bold text-orange-400">Obs. do Aluno: </span>
             {activeStudent.notes}
+          </div>
+        )}
+
+        {/* Workout Splits (Treino A / B / C / D / E) */}
+        {onSelectSplit && onAddSplit && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                Divisões de Treino (A / B / C)
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowNewSplit((v) => !v)}
+                className="text-[10px] font-black text-orange-400 hover:underline"
+              >
+                {showNewSplit ? 'Fechar' : '+ Nova Divisão'}
+              </button>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(activeStudent.workoutSplits?.length
+                ? activeStudent.workoutSplits
+                : [
+                    {
+                      id: 'default-a',
+                      label: 'A',
+                      title: activeStudent.customWorkoutTitle || 'Treino Principal',
+                      exercises: activeStudent.enabledExercises,
+                    },
+                  ]
+              ).map((sp) => {
+                const isActSplit =
+                  sp.id === (activeStudent.activeSplitId || activeStudent.workoutSplits?.[0]?.id || 'default-a');
+                return (
+                  <div key={sp.id} className="flex items-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSelectSplit(activeStudent.id, sp.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                        isActSplit
+                          ? 'bg-orange-500 text-black border-orange-400'
+                          : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                      }`}
+                    >
+                      Treino {sp.label}{' '}
+                      <span className="opacity-70 font-bold">({sp.exercises.length})</span>
+                    </button>
+                    {onDeleteSplit &&
+                      (activeStudent.workoutSplits?.length || 0) > 1 &&
+                      isActSplit && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSplit(activeStudent.id, sp.id)}
+                          className="ml-1 p-1 rounded-lg text-neutral-500 hover:text-red-400"
+                          title={`Remover Treino ${sp.label}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                  </div>
+                );
+              })}
+            </div>
+            {showNewSplit && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newSplitTitle}
+                  onChange={(e) => setNewSplitTitle(e.target.value)}
+                  placeholder="Ex: Costas & Bíceps, Pernas..."
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddSplit(activeStudent.id, newSplitTitle || 'Nova Divisão');
+                    setNewSplitTitle('');
+                    setShowNewSplit(false);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-orange-500 text-black text-xs font-black"
+                >
+                  Criar
+                </button>
+              </div>
+            )}
           </div>
         )}
 
