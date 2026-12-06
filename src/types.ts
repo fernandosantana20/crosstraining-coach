@@ -153,6 +153,7 @@ export interface TrainerAccount {
   name: string;
   username: string;
   password: string;
+  mustChangePassword?: boolean;
   specialty: string;
   cref?: string;
   avatarUrl?: string;
@@ -188,6 +189,7 @@ export interface Student {
   name: string;
   username: string;
   password: string;
+  mustChangePassword?: boolean;
   trainerId: string;
   gender: AnatomyGender;
   avatarUrl?: string;

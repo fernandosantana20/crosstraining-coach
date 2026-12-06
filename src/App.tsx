@@ -15,6 +15,7 @@ import {
 import { AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
 import { LoginScreen } from './components/LoginScreen';
+import { ChangePasswordScreen } from './components/ChangePasswordScreen';
 import { DeveloperTab } from './components/DeveloperTab';
 import { OwnerTab } from './components/OwnerTab';
 import { TrainerTab } from './components/TrainerTab';
@@ -82,6 +83,20 @@ export default function App() {
           gymName={store.profile.gymName}
           cloudStatus={store.cloudStatus}
           onLogin={store.login}
+        />
+      </div>
+    );
+  }
+
+  // FIRST-LOGIN / RESET PASSWORD GATE: Require user to set their personal password!
+  if (store.mustChangeCurrentPassword) {
+    return (
+      <div className={`${layoutClass} ${radiusClass}`}>
+        <ChangePasswordScreen
+          theme={store.theme}
+          displayName={store.authSession.displayName}
+          onSaveNewPassword={store.completeFirstLoginPasswordChange}
+          onLogout={store.logout}
         />
       </div>
     );
@@ -293,6 +308,8 @@ export default function App() {
               onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudentAvatar={store.updateStudentAvatar}
               onDeleteStudent={store.deleteStudent}
+              onResetStudentPassword={store.resetStudentPassword}
+              onResetTrainerPassword={store.resetTrainerPassword}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
               onUpdateTheme={store.updateTheme}
               onUpdateCustomAnatomy={store.updateCustomAnatomy}
@@ -320,6 +337,8 @@ export default function App() {
               onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudentAvatar={store.updateStudentAvatar}
               onDeleteStudent={store.deleteStudent}
+              onResetStudentPassword={store.resetStudentPassword}
+              onResetTrainerPassword={store.resetTrainerPassword}
             />
           )}
 

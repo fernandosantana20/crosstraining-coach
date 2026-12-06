@@ -7,9 +7,11 @@ import {
   Users,
   Award,
   Activity,
+  KeyRound,
 } from 'lucide-react';
 import { Student, TrainerAccount } from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
+import { ResetPasswordModal } from './ResetPasswordModal';
 
 interface OwnerTabProps {
   gymName: string;
@@ -35,6 +37,8 @@ interface OwnerTabProps {
   onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
+  onResetStudentPassword: (studentId: string, newPass: string, forceChange: boolean) => void;
+  onResetTrainerPassword: (trainerId: string, newPass: string, forceChange: boolean) => void;
 }
 
 export const OwnerTab: React.FC<OwnerTabProps> = ({
@@ -56,11 +60,13 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onAssignStudentTrainer,
   onUpdateStudentAvatar,
   onDeleteStudent,
+  onResetStudentPassword,
+  onResetTrainerPassword,
 }) => {
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('1234');
+  const [password, setPassword] = useState('123456');
   const [assignedTrainerId, setAssignedTrainerId] = useState(trainers[0]?.id || 'trainer-1');
   const [specialty, setSpecialty] = useState('Personal Trainer');
   const [cref, setCref] = useState('');
@@ -76,6 +82,13 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
     initialUrl?: string;
     shape: 'circle' | 'square';
     onDone: (dataUrl: string) => void;
+  } | null>(null);
+
+  const [resetTarget, setResetTarget] = useState<{
+    kind: 'student' | 'trainer';
+    id: string;
+    name: string;
+    username: string;
   } | null>(null);
 
   const handleCreateUser = (e: React.FormEvent) => {
@@ -423,6 +436,21 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() =>
+                    setResetTarget({
+                      kind: 'trainer',
+                      id: t.id,
+                      name: t.name,
+                      username: t.username,
+                    })
+                  }
+                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-orange-400"
+                  title="Redefinir senha do treinador"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => onSelectTrainer(t.id)}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
                     isAct
@@ -508,6 +536,21 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() =>
+                    setResetTarget({
+                      kind: 'student',
+                      id: st.id,
+                      name: st.name,
+                      username: st.username,
+                    })
+                  }
+                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-orange-400"
+                  title="Redefinir senha do aluno"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => onSelectStudent(st.id)}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
                     isAct
@@ -539,6 +582,23 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           shape={editorConfig.shape}
           onSave={editorConfig.onDone}
           onClose={() => setEditorConfig(null)}
+        />
+      )}
+
+      {resetTarget && (
+        <ResetPasswordModal
+          userName={resetTarget.name}
+          username={resetTarget.username}
+          roleLabel={resetTarget.kind === 'trainer' ? 'Treinador' : 'Aluno'}
+          onConfirm={(newPass, forceChange) => {
+            if (resetTarget.kind === 'trainer') {
+              onResetTrainerPassword(resetTarget.id, newPass, forceChange);
+            } else {
+              onResetStudentPassword(resetTarget.id, newPass, forceChange);
+            }
+            setResetTarget(null);
+          }}
+          onClose={() => setResetTarget(null)}
         />
       )}
     </div>

@@ -167,6 +167,7 @@ function trainerToRow(t: TrainerAccount) {
     name: t.name,
     username: t.username.toLowerCase(),
     password: t.password,
+    must_change_password: Boolean(t.mustChangePassword),
     specialty: t.specialty,
     cref: t.cref || null,
     avatar_url: t.avatarUrl || null,
@@ -180,6 +181,7 @@ function rowToTrainer(row: Record<string, unknown>): TrainerAccount {
     name: String(row.name || 'Treinador'),
     username: String(row.username || row.id),
     password: String(row.password || '123456'),
+    mustChangePassword: Boolean(row.must_change_password),
     specialty: String(row.specialty || 'Personal Trainer'),
     cref: row.cref ? String(row.cref) : undefined,
     avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
@@ -192,6 +194,7 @@ function studentToRow(s: Student) {
     name: s.name,
     username: s.username.toLowerCase(),
     password: s.password,
+    must_change_password: Boolean(s.mustChangePassword),
     trainer_id: s.trainerId,
     gender: s.gender,
     avatar_url: s.avatarUrl || null,
@@ -215,6 +218,7 @@ function rowToStudent(row: Record<string, unknown>): Student {
     name: String(row.name || 'Aluno'),
     username: String(row.username || def?.username || String(row.id)),
     password: String(row.password || def?.password || '1234'),
+    mustChangePassword: Boolean(row.must_change_password),
     trainerId: String(row.trainer_id || def?.trainerId || 'trainer-1'),
     gender: row.gender === 'female' ? 'female' : 'male',
     avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
@@ -707,6 +711,8 @@ export function useAppStore() {
       const created: TrainerAccount = {
         ...trainer,
         username: trainer.username.trim().toLowerCase(),
+        password: trainer.password.trim() || '123456',
+        mustChangePassword: trainer.mustChangePassword ?? true,
         id: `trainer-${Date.now()}`,
       };
       setState((prev) => ({
@@ -763,6 +769,8 @@ export function useAppStore() {
       const newStudent: Student = {
         ...student,
         username: student.username.trim().toLowerCase(),
+        password: student.password.trim() || '123456',
+        mustChangePassword: student.mustChangePassword ?? true,
         id: `student-${Date.now()}`,
         customWorkoutTitle: `Treino Personalizado — ${student.name.split(' ')[0]}`,
         weightHistory: [{ dateISO: new Date().toISOString(), weightKg: student.bodyWeightKg }],
@@ -791,6 +799,55 @@ export function useAppStore() {
       });
     },
     [syncStudentToCloud]
+  );
+
+  const resetStudentPassword = useCallback(
+    (studentId: string, newPassword: string, forceChangeOnNextLogin = true) => {
+      const clean = newPassword.trim();
+      if (clean.length < 4) return;
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId
+            ? { ...s, password: clean, mustChangePassword: forceChangeOnNextLogin }
+            : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const resetTrainerPassword = useCallback(
+    (trainerId: string, newPassword: string, forceChangeOnNextLogin = true) => {
+      const clean = newPassword.trim();
+      if (clean.length < 4) return;
+      setState((prev) => {
+        const nextTrainers = prev.trainers.map((t) =>
+          t.id === trainerId
+            ? { ...t, password: clean, mustChangePassword: forceChangeOnNextLogin }
+            : t
+        );
+        const updated = nextTrainers.find((t) => t.id === trainerId);
+        if (updated) syncTrainerToCloud(updated);
+        return { ...prev, trainers: nextTrainers };
+      });
+    },
+    [syncTrainerToCloud]
+  );
+
+  const completeFirstLoginPasswordChange = useCallback(
+    (newPassword: string) => {
+      const clean = newPassword.trim();
+      if (clean.length < 4 || !state.authSession) return;
+      if (state.authSession.role === 'student') {
+        resetStudentPassword(state.authSession.userId, clean, false);
+      } else if (state.authSession.role === 'trainer') {
+        resetTrainerPassword(state.authSession.userId, clean, false);
+      }
+    },
+    [state.authSession, resetStudentPassword, resetTrainerPassword]
   );
 
   const updateStudentAvatar = useCallback(
@@ -1274,6 +1331,20 @@ export function useAppStore() {
     [activeStudentSessions]
   );
 
+  // Check if currently authenticated user must change their temporary/default password
+  const mustChangeCurrentPassword = useMemo(() => {
+    if (!state.authSession) return false;
+    if (state.authSession.role === 'student') {
+      const st = state.students.find((s) => s.id === state.authSession!.userId);
+      return Boolean(st?.mustChangePassword);
+    }
+    if (state.authSession.role === 'trainer') {
+      const tr = state.trainers.find((t) => t.id === state.authSession!.userId);
+      return Boolean(tr?.mustChangePassword);
+    }
+    return false;
+  }, [state.authSession, state.students, state.trainers]);
+
   const activePlan =
     state.plans.find((p) => p.id === state.activePlanId) || state.plans[0];
 
@@ -1286,10 +1357,14 @@ export function useAppStore() {
     activeStudent,
     activeStudentSessions,
     activePlan,
+    mustChangeCurrentPassword,
     importBanner,
     dismissImportBanner,
     login,
     logout,
+    resetStudentPassword,
+    resetTrainerPassword,
+    completeFirstLoginPasswordChange,
     updateDevCredentials,
     updateOwnerCredentials,
     setActiveTrainerId,

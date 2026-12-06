@@ -83,7 +83,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   // New student form state
   const [newName, setNewName] = useState('');
   const [newUsername, setNewUsername] = useState('');
-  const [newPassword, setNewPassword] = useState('1234');
+  const [newPassword, setNewPassword] = useState('123456');
   const [newGender, setNewGender] = useState<Student['gender']>('male');
   const [newGoal, setNewGoal] = useState<Student['goal']>('Hipertrofia');
   const [newLevel, setNewLevel] = useState<Student['level']>('Iniciante');
@@ -127,7 +127,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
     onAddStudent({
       name: newName.trim(),
       username: autoUser || `aluno${Date.now().toString().slice(-4)}`,
-      password: newPassword.trim() || '1234',
+      password: newPassword.trim() || '123456',
       trainerId: currentTrainerId,
       gender: newGender,
       goal: newGoal,
@@ -137,7 +137,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
     });
     setNewName('');
     setNewUsername('');
-    setNewPassword('1234');
+    setNewPassword('123456');
     setNewNotes('');
     setShowNewStudent(false);
   };

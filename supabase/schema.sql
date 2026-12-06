@@ -26,6 +26,7 @@ alter table public.students add column if not exists username text not null defa
 alter table public.students add column if not exists password text not null default '1234';
 alter table public.students add column if not exists trainer_id text not null default 'trainer-1';
 alter table public.students add column if not exists avatar_url text;
+alter table public.students add column if not exists must_change_password boolean not null default false;
 
 -- 1B. Tabela de Treinadores da Academia
 create table if not exists public.trainers (
@@ -36,8 +37,11 @@ create table if not exists public.trainers (
   specialty text not null default 'Personal Trainer',
   cref text,
   avatar_url text,
+  must_change_password boolean not null default false,
   updated_at timestamptz not null default now()
 );
+
+alter table public.trainers add column if not exists must_change_password boolean not null default false;
 
 alter table public.trainers enable row level security;
 drop policy if exists "Allow public read/write trainers" on public.trainers;
