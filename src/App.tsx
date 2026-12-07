@@ -397,6 +397,10 @@ export default function App() {
               totalSessions={store.sessions.length}
               membershipPlans={store.membershipPlans}
               pixConfig={store.pixConfig}
+              gymClasses={store.gymClasses}
+              onAddGymClass={store.addGymClass}
+              onDeleteGymClass={store.deleteGymClass}
+              onSaveAnamnesis={store.saveStudentAnamnesis}
               onUpdatePixConfig={store.updatePixConfig}
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
@@ -438,6 +442,7 @@ export default function App() {
               onAddStudent={store.addStudent}
               onDeleteStudent={store.deleteStudent}
               onUpdateStudent={store.updateStudent}
+              onSaveAnamnesis={store.saveStudentAnamnesis}
               onShareStudent={setSharingStudent}
               onUpdateWorkoutTitle={store.updateStudentWorkoutTitle}
               onUpdateStudentGender={store.updateStudentGender}
@@ -511,6 +516,7 @@ export default function App() {
               activeStudent={store.activeStudent}
               sessions={store.activeStudentSessions}
               membershipPlans={store.membershipPlans}
+              gymClasses={store.gymClasses}
               exercises={store.exercises}
               onSelectPlan={store.setActivePlanId}
               onStartWorkout={(planName, day) =>
@@ -527,6 +533,9 @@ export default function App() {
                 store.selectStudentSplit(store.activeStudent.id, splitId)
               }
               onCheckIn={() => store.registerCheckIn(store.activeStudent.id, 'app')}
+              onToggleClassBooking={(classId) =>
+                store.toggleStudentClassBooking(classId, store.activeStudent.id)
+              }
               onOpenGroupWorkout={() => {
                 setOpenExercisesInGroupMode(true);
                 setActiveTab('exercises');
@@ -583,6 +592,9 @@ export default function App() {
               }
               onUpdateStudentInfo={(patch) =>
                 store.updateStudent(store.activeStudent.id, patch)
+              }
+              onSaveAnamnesis={(rec) =>
+                store.saveStudentAnamnesis(store.activeStudent.id, rec)
               }
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onLogout={store.logout}

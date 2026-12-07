@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   Exercise,
+  GymClassSession,
   MembershipPlan,
   MuscleGroup,
   Student,
@@ -56,6 +57,7 @@ interface WorkoutsTabProps {
   activeStudent: Student;
   sessions: WorkoutSession[];
   membershipPlans: MembershipPlan[];
+  gymClasses?: GymClassSession[];
   exercises: Exercise[];
   onSelectPlan: (planId: string) => void;
   onStartWorkout: (planName: string, day: WorkoutDay) => void;
@@ -63,6 +65,7 @@ interface WorkoutsTabProps {
   onInspectExercise: (ex: Exercise) => void;
   onSelectSplit?: (splitId: string) => void;
   onCheckIn?: () => { ok: boolean; message: string };
+  onToggleClassBooking?: (classId: string) => { ok: boolean; message: string };
   onOpenGroupWorkout?: () => void;
 }
 
@@ -72,6 +75,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   activeStudent,
   sessions,
   membershipPlans,
+  gymClasses = [],
   exercises,
   onSelectPlan,
   onStartWorkout,
@@ -79,11 +83,13 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   onInspectExercise,
   onSelectSplit,
   onCheckIn,
+  onToggleClassBooking,
   onOpenGroupWorkout,
 }) => {
   const [expandedDayId, setExpandedDayId] = useState<string>(activePlan.days[0]?.id || '');
   const [showBuilder, setShowBuilder] = useState(false);
   const [checkInMsg, setCheckInMsg] = useState<string | null>(null);
+  const [classToast, setClassToast] = useState<string | null>(null);
 
   const [planName, setPlanName] = useState('');
   const [dayTitle, setDayTitle] = useState('Meu Treino Personalizado');
@@ -388,6 +394,87 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
           );
         })()}
       </div>
+
+      {/* Collective Classes & CrossTraining WOD Schedule */}
+      {gymClasses.length > 0 && onToggleClassBooking && (
+        <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-black text-white flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-orange-500" />
+                Agenda de Aulas & WOD
+              </h2>
+              <p className="text-[10px] text-neutral-400">
+                Reserve sua vaga nas aulas coletivas de CrossTraining e HIIT
+              </p>
+            </div>
+            <span className="text-[10px] font-bold text-orange-400">
+              {gymClasses.length} turma(s)
+            </span>
+          </div>
+
+          {classToast && (
+            <p className="text-[11px] font-bold text-orange-300 bg-orange-500/15 border border-orange-500/40 rounded-xl px-3 py-1.5">
+              {classToast}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            {gymClasses.map((cls) => {
+              const booked = cls.enrolledStudentIds.includes(activeStudent.id);
+              const full = cls.enrolledStudentIds.length >= cls.capacity && !booked;
+              return (
+                <div
+                  key={cls.id}
+                  className={`p-3 rounded-2xl bg-black border space-y-2 ${
+                    booked ? 'border-orange-500' : 'border-neutral-900'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-400 text-[9px] font-black uppercase">
+                          {cls.modality}
+                        </span>
+                        <span className="text-[10px] font-bold text-neutral-300">
+                          {cls.dayLabel} • {cls.time}
+                        </span>
+                      </div>
+                      <p className="text-xs font-black text-white mt-1">{cls.title}</p>
+                      <p className="text-[10px] text-neutral-400">
+                        Prof. {cls.trainerName} • {cls.enrolledStudentIds.length}/{cls.capacity} vagas
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={full}
+                      onClick={() => {
+                        const res = onToggleClassBooking(cls.id);
+                        setClassToast(res.message);
+                        setTimeout(() => setClassToast(null), 2800);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black shrink-0 transition-colors ${
+                        booked
+                          ? 'bg-orange-500 text-black'
+                          : full
+                          ? 'bg-neutral-900 text-neutral-600 cursor-not-allowed'
+                          : 'bg-neutral-900 hover:bg-orange-500 hover:text-black text-white border border-neutral-700'
+                      }`}
+                    >
+                      {booked ? 'Reservado ✓' : full ? 'Lotada' : 'Reservar'}
+                    </button>
+                  </div>
+                  {cls.wodDescription && (
+                    <p className="text-[10px] text-neutral-400 leading-relaxed border-t border-neutral-900 pt-1.5">
+                      <strong className="text-orange-400">WOD:</strong> {cls.wodDescription}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Quick Shortcut: Train by Muscle Group (e.g. Costas + Peito) */}
       {onOpenGroupWorkout && (

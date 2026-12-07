@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
+  AnamnesisRecord,
   AppThemeConfig,
   AuthSession,
   BillingCycle,
@@ -7,6 +8,7 @@ import {
   CheckInRecord,
   CustomAnatomyModels,
   Exercise,
+  GymClassSession,
   InjuryRecord,
   LoggedSet,
   MembershipPlan,
@@ -294,6 +296,42 @@ const DEFAULT_PIX_CONFIG: PixConfig = {
   merchantCity: 'SAO PAULO',
 };
 
+const DEFAULT_GYM_CLASSES: GymClassSession[] = [
+  {
+    id: 'cls-wod-07',
+    title: 'WOD CrossTraining Manhã',
+    modality: 'WOD',
+    dayLabel: 'Seg / Qua / Sex',
+    time: '07:00',
+    trainerName: 'Sandro Rocha',
+    capacity: 14,
+    enrolledStudentIds: [],
+    wodDescription: 'AMRAP 20 min: 10 Burpees • 15 Kettlebell Swings • 20 Air Squats • 200m Corrida',
+  },
+  {
+    id: 'cls-hiit-18',
+    title: 'HIIT & Condicionamento',
+    modality: 'HIIT',
+    dayLabel: 'Ter / Qui',
+    time: '18:30',
+    trainerName: 'Treinador Fernando',
+    capacity: 16,
+    enrolledStudentIds: [],
+    wodDescription: 'EMOM 16 min: Bike Sprint 40s / Prancha Isométrica 40s / Salto na Caixa 40s',
+  },
+  {
+    id: 'cls-func-19',
+    title: 'CrossTraining Força & Core',
+    modality: 'CrossTraining',
+    dayLabel: 'Seg a Sex',
+    time: '19:30',
+    trainerName: 'Sandro Rocha',
+    capacity: 12,
+    enrolledStudentIds: [],
+    wodDescription: '5 rounds: 8 Levantamentos Terra • 12 Flexões • 15 Abdominais Infra',
+  },
+];
+
 function trainerToRow(t: TrainerAccount) {
   return {
     id: t.id,
@@ -352,6 +390,8 @@ function studentToRow(s: Student) {
     assessments: s.assessments || [],
     workout_splits: s.workoutSplits || [],
     check_ins: s.checkIns || [],
+    anamnesis: s.anamnesis || null,
+    workout_updated_at: s.workoutUpdatedAtISO || null,
     updated_at: new Date().toISOString(),
   };
 }
@@ -400,6 +440,8 @@ function rowToStudent(row: Record<string, unknown>): Student {
     activeSplitId: rawSplits?.[0]?.id,
     assessments: rawAssessments,
     checkIns: rawCheckIns,
+    anamnesis: (row.anamnesis as AnamnesisRecord | null | undefined) || undefined,
+    workoutUpdatedAtISO: row.workout_updated_at ? String(row.workout_updated_at) : undefined,
     membership: rawMembership
       ? reconcileMembershipCycles(String(row.id), rawMembership, DEFAULT_MEMBERSHIP_PLANS)
       : undefined,
@@ -453,6 +495,7 @@ interface PersistedState {
   exerciseGoals: Record<string, number>;
   membershipPlans: MembershipPlan[];
   pixConfig: PixConfig;
+  gymClasses: GymClassSession[];
 }
 
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
@@ -481,6 +524,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
     },
     membershipPlans: DEFAULT_MEMBERSHIP_PLANS,
     pixConfig: DEFAULT_PIX_CONFIG,
+    gymClasses: DEFAULT_GYM_CLASSES,
   };
 
   try {
@@ -515,6 +559,10 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
         ...parsed,
         membershipPlans: loadedMembershipPlans,
         pixConfig: parsed.pixConfig || DEFAULT_PIX_CONFIG,
+        gymClasses:
+          Array.isArray(parsed.gymClasses) && parsed.gymClasses.length > 0
+            ? parsed.gymClasses
+            : DEFAULT_GYM_CLASSES,
         ownerUsername: parsed.ownerUsername || 'gestor',
         ownerPassword: parsed.ownerPassword || '123456',
         devUsername: parsed.devUsername || 'dev',
@@ -606,6 +654,7 @@ export function useAppStore() {
       profile: UserProfile;
       membershipPlans: MembershipPlan[];
       pixConfig: PixConfig;
+      gymClasses?: GymClassSession[];
     }) => {
       if (!supabase) return;
       const sb = supabase;
@@ -623,6 +672,7 @@ export function useAppStore() {
             profile: payload.profile,
             membership_plans: payload.membershipPlans,
             pix_config: payload.pixConfig,
+            ...(payload.gymClasses ? { gym_classes: payload.gymClasses } : {}),
             updated_at: new Date().toISOString(),
           })
           .then(({ error }) => {
@@ -777,6 +827,7 @@ export function useAppStore() {
             profile?: Partial<UserProfile>;
             membership_plans?: MembershipPlan[];
             pix_config?: Partial<PixConfig>;
+            gym_classes?: GymClassSession[];
           } | null;
 
           const nextTheme: AppThemeConfig =
@@ -804,6 +855,11 @@ export function useAppStore() {
               ? { ...prev.pixConfig, ...cloudSettings.pix_config }
               : prev.pixConfig;
 
+          const nextClasses: GymClassSession[] =
+            Array.isArray(cloudSettings?.gym_classes) && cloudSettings.gym_classes.length > 0
+              ? cloudSettings.gym_classes
+              : prev.gymClasses;
+
           return {
             ...prev,
             trainers: cloudTrainers.length ? cloudTrainers : prev.trainers,
@@ -815,6 +871,7 @@ export function useAppStore() {
             profile: nextProfile,
             membershipPlans: nextPlans,
             pixConfig: nextPix,
+            gymClasses: nextClasses,
           };
         });
 
@@ -909,6 +966,7 @@ export function useAppStore() {
             profile?: Partial<UserProfile>;
             membership_plans?: MembershipPlan[];
             pix_config?: Partial<PixConfig>;
+            gym_classes?: GymClassSession[];
           };
           setState((prev) => ({
             ...prev,
@@ -932,6 +990,10 @@ export function useAppStore() {
               row.pix_config && Object.keys(row.pix_config).length > 0
                 ? { ...prev.pixConfig, ...row.pix_config }
                 : prev.pixConfig,
+            gymClasses:
+              Array.isArray(row.gym_classes) && row.gym_classes.length > 0
+                ? row.gym_classes
+                : prev.gymClasses,
           }));
         }
       )
@@ -1595,6 +1657,7 @@ export function useAppStore() {
             workoutSplits: nextSplits,
             activeSplitId: nextActiveSplitId,
             customWorkoutTitle: nextTitle,
+            workoutUpdatedAtISO: new Date().toISOString(),
           };
         });
         const updated = nextStudents.find((s) => s.id === studentId);
@@ -1640,6 +1703,7 @@ export function useAppStore() {
             workoutSplits: nextSplits,
             activeSplitId: nextActiveSplitId,
             customWorkoutTitle: nextTitle,
+            workoutUpdatedAtISO: new Date().toISOString(),
           };
         });
         const updated = nextStudents.find((s) => s.id === studentId);
@@ -1953,6 +2017,7 @@ export function useAppStore() {
             activeSplitId: first.id,
             customWorkoutTitle: `Treino ${first.label} — ${first.title}`,
             enabledExercises: first.exercises,
+            workoutUpdatedAtISO: new Date().toISOString(),
           };
         });
         const updated = nextStudents.find((s) => s.id === studentId);
@@ -2010,6 +2075,96 @@ export function useAppStore() {
       });
     },
     [syncStudentToCloud]
+  );
+
+  const saveStudentAnamnesis = useCallback(
+    (studentId: string, anamnesis: Omit<AnamnesisRecord, 'updatedAtISO'>) => {
+      const full: AnamnesisRecord = {
+        ...anamnesis,
+        updatedAtISO: new Date().toISOString(),
+      };
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId ? { ...s, anamnesis: full } : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
+  const addGymClass = useCallback(
+    (cls: Omit<GymClassSession, 'id' | 'enrolledStudentIds'>) => {
+      const created: GymClassSession = {
+        ...cls,
+        id: `cls-${Date.now()}`,
+        enrolledStudentIds: [],
+      };
+      setState((prev) => {
+        const nextClasses = [created, ...prev.gymClasses];
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          gymClasses: nextClasses,
+        });
+        return { ...prev, gymClasses: nextClasses };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const deleteGymClass = useCallback(
+    (classId: string) => {
+      setState((prev) => {
+        const nextClasses = prev.gymClasses.filter((c) => c.id !== classId);
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          gymClasses: nextClasses,
+        });
+        return { ...prev, gymClasses: nextClasses };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const toggleStudentClassBooking = useCallback(
+    (classId: string, studentId: string): { ok: boolean; message: string } => {
+      const target = state.gymClasses.find((c) => c.id === classId);
+      if (!target) return { ok: false, message: 'Aula não encontrada.' };
+      const already = target.enrolledStudentIds.includes(studentId);
+      if (!already && target.enrolledStudentIds.length >= target.capacity) {
+        return { ok: false, message: 'Turma lotada! Sem vagas disponíveis.' };
+      }
+      setState((prev) => {
+        const nextClasses = prev.gymClasses.map((c) => {
+          if (c.id !== classId) return c;
+          const nextIds = already
+            ? c.enrolledStudentIds.filter((id) => id !== studentId)
+            : [...c.enrolledStudentIds, studentId];
+          return { ...c, enrolledStudentIds: nextIds };
+        });
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          gymClasses: nextClasses,
+        });
+        return { ...prev, gymClasses: nextClasses };
+      });
+      return {
+        ok: true,
+        message: already ? 'Reserva cancelada.' : 'Vaga reservada na aula!',
+      };
+    },
+    [state.gymClasses, syncAppSettingsToCloud]
   );
 
   const registerCheckIn = useCallback(
@@ -2451,6 +2606,10 @@ export function useAppStore() {
     applyPresetSplitsToStudent,
     addBodyAssessment,
     deleteBodyAssessment,
+    saveStudentAnamnesis,
+    addGymClass,
+    deleteGymClass,
+    toggleStudentClassBooking,
     registerCheckIn,
     updateStudentAvatar,
     updateTheme,

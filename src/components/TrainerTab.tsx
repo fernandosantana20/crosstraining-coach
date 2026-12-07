@@ -13,8 +13,11 @@ import {
   Sparkles,
   QrCode,
   Pencil,
+  HeartPulse,
+  Clock,
 } from 'lucide-react';
 import {
+  AnamnesisRecord,
   Exercise,
   MuscleGroup,
   Student,
@@ -24,6 +27,7 @@ import {
 } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
 import { EditStudentModal } from './EditUserModal';
+import { AnamnesisModal } from './AnamnesisModal';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface TrainerTabProps {
@@ -42,6 +46,7 @@ interface TrainerTabProps {
   ) => void;
   onDeleteStudent: (id: string) => void;
   onUpdateStudent: (studentId: string, patch: Partial<Student>) => void;
+  onSaveAnamnesis?: (studentId: string, record: Omit<AnamnesisRecord, 'updatedAtISO'>) => void;
   onShareStudent: (student: Student) => void;
   onUpdateWorkoutTitle: (studentId: string, title: string) => void;
   onUpdateStudentGender: (studentId: string, gender: Student['gender']) => void;
@@ -86,6 +91,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onAddStudent,
   onDeleteStudent,
   onUpdateStudent,
+  onSaveAnamnesis,
   onShareStudent,
   onUpdateWorkoutTitle,
   onUpdateStudentGender,
@@ -103,6 +109,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
 }) => {
   const [showNewStudent, setShowNewStudent] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [showAnamnesis, setShowAnamnesis] = useState(false);
   const [showNewSplit, setShowNewSplit] = useState(false);
   const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
@@ -332,6 +339,25 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             <h2 className="text-lg font-black text-white mt-1">{activeStudent.name}</h2>
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            {onSaveAnamnesis && (
+              <button
+                type="button"
+                onClick={() => setShowAnamnesis(true)}
+                className={`p-2 rounded-xl transition-colors ${
+                  activeStudent.anamnesis?.acceptedTerms
+                    ? 'bg-orange-500/15 text-orange-400 border border-orange-500/40'
+                    : 'bg-neutral-900 text-neutral-300 hover:text-orange-400'
+                }`}
+                title={
+                  activeStudent.anamnesis?.acceptedTerms
+                    ? 'Ver Anamnese / PAR-Q'
+                    : 'Preencher Anamnese / PAR-Q'
+                }
+                aria-label="Anamnese e PAR-Q"
+              >
+                <HeartPulse className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setEditingStudent(activeStudent)}
@@ -352,6 +378,52 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             )}
           </div>
         </div>
+
+        {/* Automatic 45-Day Workout Renewal Alert + PAR-Q Status Strip */}
+        {(() => {
+          const updatedAt = activeStudent.workoutUpdatedAtISO;
+          const daysSince = updatedAt
+            ? Math.floor((Date.now() - new Date(updatedAt).getTime()) / 86400000)
+            : null;
+          const needsRenewal = daysSince !== null && daysSince >= 45;
+          const parqRisk =
+            activeStudent.anamnesis &&
+            (activeStudent.anamnesis.hasHeartCondition ||
+              activeStudent.anamnesis.hasChestPain ||
+              activeStudent.anamnesis.hasHypertension ||
+              activeStudent.anamnesis.hasJointIssue ||
+              activeStudent.anamnesis.hasRecentSurgery);
+          return (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {needsRenewal ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-[10px] font-black">
+                  <Clock className="w-3 h-3 text-red-400" />
+                  Renovar ficha! Última atualização há {daysSince} dias
+                </span>
+              ) : daysSince !== null ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black border border-neutral-800 text-neutral-400 text-[10px] font-bold">
+                  <Clock className="w-3 h-3 text-orange-500" />
+                  Ficha atualizada {daysSince === 0 ? 'hoje' : `há ${daysSince} dia(s)`}
+                </span>
+              ) : null}
+              {parqRisk ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-[10px] font-black">
+                  <HeartPulse className="w-3 h-3 text-red-400" />
+                  PAR-Q: Atenção Médica
+                </span>
+              ) : activeStudent.anamnesis?.acceptedTerms ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[10px] font-bold">
+                  <HeartPulse className="w-3 h-3 text-orange-400" />
+                  PAR-Q OK
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black border border-neutral-800 text-neutral-500 text-[10px] font-bold">
+                  PAR-Q pendente
+                </span>
+              )}
+            </div>
+          );
+        })()}
 
         {activeStudent.notes && (
           <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-300">
@@ -1094,6 +1166,17 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             </div>
           </form>
         </div>
+      )}
+
+      {showAnamnesis && activeStudent && onSaveAnamnesis && (
+        <AnamnesisModal
+          student={activeStudent}
+          onSave={(rec) => {
+            onSaveAnamnesis(activeStudent.id, rec);
+            setShowAnamnesis(false);
+          }}
+          onClose={() => setShowAnamnesis(false)}
+        />
       )}
 
       {editingStudent && (

@@ -15,9 +15,17 @@ import {
   Wallet,
   Eye,
   X,
+  HeartPulse,
+  Flame,
+  Download,
+  Printer,
+  MessageCircle,
 } from 'lucide-react';
 import {
+  AnamnesisRecord,
   BillingCycle,
+  ClassModality,
+  GymClassSession,
   MembershipPlan,
   MembershipStatus,
   PaymentMethod,
@@ -28,6 +36,8 @@ import {
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
+import { AnamnesisModal } from './AnamnesisModal';
+import { generatePixPayload } from '../utils/pix';
 import {
   MembershipModal,
   getStatusBadgeClasses,
@@ -52,6 +62,10 @@ interface OwnerTabProps {
   totalSessions: number;
   membershipPlans: MembershipPlan[];
   pixConfig: PixConfig;
+  gymClasses: GymClassSession[];
+  onAddGymClass: (cls: Omit<GymClassSession, 'id' | 'enrolledStudentIds'>) => void;
+  onDeleteGymClass: (classId: string) => void;
+  onSaveAnamnesis: (studentId: string, record: Omit<AnamnesisRecord, 'updatedAtISO'>) => void;
   onUpdatePixConfig: (patch: Partial<PixConfig>) => void;
   onUpdateOwnerName: (name: string) => void;
   onUpdateGymName: (name: string) => void;
@@ -121,6 +135,10 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   totalSessions,
   membershipPlans,
   pixConfig,
+  gymClasses,
+  onAddGymClass,
+  onDeleteGymClass,
+  onSaveAnamnesis,
   onUpdatePixConfig,
   onUpdateOwnerName,
   onUpdateGymName,
@@ -144,7 +162,78 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onUpdateStudentMembershipSettings,
   onPreviewStudent,
 }) => {
-  const [ownerSection, setOwnerSection] = useState<'team' | 'plans'>('team');
+  const [ownerSection, setOwnerSection] = useState<'team' | 'plans' | 'classes'>('team');
+  const [anamnesisStudent, setAnamnesisStudent] = useState<Student | null>(null);
+  const [clsTitle, setClsTitle] = useState('');
+  const [clsModality, setClsModality] = useState<ClassModality>('CrossTraining');
+  const [clsDay, setClsDay] = useState('Seg / Qua / Sex');
+  const [clsTime, setClsTime] = useState('18:30');
+  const [clsTrainer, setClsTrainer] = useState(trainers[0]?.name || 'Treinador');
+  const [clsCapacity, setClsCapacity] = useState('14');
+  const [clsWod, setClsWod] = useState('');
+
+  const handleExportFinanceCSV = () => {
+    const header = [
+      'Matricula',
+      'Aluno',
+      'CPF',
+      'Plano',
+      'Valor Ciclo (R$)',
+      'Status',
+      'Proxima Cobranca',
+      'Total Pago (R$)',
+      'Total Em Aberto (R$)',
+    ];
+    const rows = students.map((st) => {
+      const m = st.membership;
+      const plan = m ? getPlanById(membershipPlans, m.planId) : null;
+      const paid = (m?.charges || [])
+        .filter((c) => c.status === 'pago')
+        .reduce((acc, c) => acc + c.amountBRL, 0);
+      const open = (m?.charges || [])
+        .filter((c) => c.status === 'pendente' || c.status === 'atrasado')
+        .reduce((acc, c) => acc + c.amountBRL, 0);
+      return [
+        m?.enrollmentCode || '-',
+        st.name,
+        st.cpf || '-',
+        plan?.name || 'Sem plano',
+        m ? m.priceBRL.toFixed(2).replace('.', ',') : '0,00',
+        m ? getStatusLabel(m.status) : 'Sem matricula',
+        m ? formatDateBR(m.nextBillingDateISO) : '-',
+        paid.toFixed(2).replace('.', ','),
+        open.toFixed(2).replace('.', ','),
+      ];
+    });
+    const csv =
+      '\uFEFF' +
+      [header, ...rows]
+        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'))
+        .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `relatorio-financeiro-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCreateClass = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clsTitle.trim()) return;
+    onAddGymClass({
+      title: clsTitle.trim(),
+      modality: clsModality,
+      dayLabel: clsDay.trim() || 'Seg a Sex',
+      time: clsTime || '18:00',
+      trainerName: clsTrainer || trainers[0]?.name || 'Treinador',
+      capacity: Math.max(2, parseInt(clsCapacity, 10) || 12),
+      wodDescription: clsWod.trim() || undefined,
+    });
+    setClsTitle('');
+    setClsWod('');
+  };
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -297,34 +386,184 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
       </div>
 
       {/* Section Switcher */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
         <button
           type="button"
           onClick={() => setOwnerSection('team')}
-          className={`py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+          className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
             ownerSection === 'team'
               ? 'bg-orange-500 text-black'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
-          <Users className="w-3.5 h-3.5" />
-          Equipe & Alunos
+          <Users className="w-3.5 h-3.5 shrink-0" />
+          Equipe
         </button>
         <button
           type="button"
           onClick={() => setOwnerSection('plans')}
-          className={`py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+          className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
             ownerSection === 'plans'
               ? 'bg-orange-500 text-black'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
-          <CreditCard className="w-3.5 h-3.5" />
-          Planos & Cobranças
+          <CreditCard className="w-3.5 h-3.5 shrink-0" />
+          Planos
+        </button>
+        <button
+          type="button"
+          onClick={() => setOwnerSection('classes')}
+          className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+            ownerSection === 'classes'
+              ? 'bg-orange-500 text-black'
+              : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          <Flame className="w-3.5 h-3.5 shrink-0" />
+          Aulas/WOD
         </button>
       </div>
 
-      {ownerSection === 'plans' ? (
+      {ownerSection === 'classes' ? (
+        <div className="space-y-4">
+          <form
+            onSubmit={handleCreateClass}
+            className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5"
+          >
+            <h3 className="text-xs font-black uppercase tracking-wider text-orange-500 flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5" />
+              Criar Aula Coletiva / WOD
+            </h3>
+            <input
+              type="text"
+              required
+              value={clsTitle}
+              onChange={(e) => setClsTitle(e.target.value)}
+              placeholder="Nome da aula (ex: WOD CrossTraining Noite)"
+              className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={clsModality}
+                onChange={(e) => setClsModality(e.target.value as ClassModality)}
+                className="px-2 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+              >
+                <option value="CrossTraining">CrossTraining</option>
+                <option value="WOD">WOD</option>
+                <option value="Funcional">Funcional</option>
+                <option value="HIIT">HIIT</option>
+                <option value="Spinning">Spinning</option>
+                <option value="Mobilidade">Mobilidade</option>
+              </select>
+              <input
+                type="text"
+                value={clsDay}
+                onChange={(e) => setClsDay(e.target.value)}
+                placeholder="Dias (ex: Seg/Qua)"
+                className="px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+              />
+              <input
+                type="time"
+                value={clsTime}
+                onChange={(e) => setClsTime(e.target.value)}
+                className="px-2 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={clsTrainer}
+                onChange={(e) => setClsTrainer(e.target.value)}
+                className="col-span-2 px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+              >
+                {trainers.map((t) => (
+                  <option key={t.id} value={t.name}>
+                    Prof: {t.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min="2"
+                max="60"
+                value={clsCapacity}
+                onChange={(e) => setClsCapacity(e.target.value)}
+                placeholder="Vagas"
+                className="px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={clsWod}
+              onChange={(e) => setClsWod(e.target.value)}
+              placeholder="Descrição do WOD / Treino do dia (opcional)..."
+              className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white resize-none focus:outline-none focus:border-orange-500"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black"
+            >
+              Publicar Horário na Agenda
+            </button>
+          </form>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">
+              Turmas & Horários Ativos ({gymClasses.length})
+            </h3>
+            {gymClasses.map((cls) => {
+              const enrolledNames = cls.enrolledStudentIds
+                .map((id) => students.find((s) => s.id === id)?.name)
+                .filter(Boolean);
+              return (
+                <div
+                  key={cls.id}
+                  className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-orange-500 text-black text-[9px] font-black uppercase">
+                          {cls.modality}
+                        </span>
+                        <span className="text-[11px] font-black text-white">
+                          {cls.dayLabel} • {cls.time}
+                        </span>
+                      </div>
+                      <p className="text-sm font-black text-white mt-1">{cls.title}</p>
+                      <p className="text-[10px] text-neutral-400">
+                        Prof. {cls.trainerName} •{' '}
+                        <strong className="text-orange-400">
+                          {cls.enrolledStudentIds.length}/{cls.capacity} vagas
+                        </strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteGymClass(cls.id)}
+                      className="p-1.5 rounded-lg bg-black border border-neutral-800 text-neutral-500 hover:text-red-400 shrink-0"
+                      title="Excluir turma"
+                      aria-label={`Excluir ${cls.title}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {cls.wodDescription && (
+                    <p className="text-[11px] text-neutral-300 bg-black border border-neutral-900 rounded-xl p-2">
+                      <strong className="text-orange-400">WOD:</strong> {cls.wodDescription}
+                    </p>
+                  )}
+                  {enrolledNames.length > 0 && (
+                    <p className="text-[10px] text-neutral-400">
+                      Inscritos: <span className="text-white font-bold">{enrolledNames.join(', ')}</span>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : ownerSection === 'plans' ? (
         <div className="space-y-4">
           {/* Financial Summary KPIs */}
           <div className="grid grid-cols-3 gap-2">
@@ -353,6 +592,26 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 {formatBRL(financialStats.mrrEstimate)}
               </p>
             </div>
+          </div>
+
+          {/* Financial Export Actions (CSV / Print PDF) */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleExportFinanceCSV}
+              className="py-2.5 px-3 rounded-xl bg-neutral-950 hover:bg-neutral-900 border border-neutral-800 hover:border-orange-500 text-white text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-orange-500" />
+              Exportar CSV (Excel)
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="py-2.5 px-3 rounded-xl bg-neutral-950 hover:bg-neutral-900 border border-neutral-800 hover:border-orange-500 text-white text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5 text-orange-500" />
+              Imprimir / Salvar PDF
+            </button>
           </div>
 
           {/* Academy PIX Key Configuration */}
@@ -553,14 +812,45 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                         ? `Próxima cobrança: ${formatDateBR(m.nextBillingDateISO)}`
                         : 'Configure o plano'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setMembershipModalStudentId(st.id)}
-                      className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-[10px] font-black flex items-center gap-1"
-                    >
-                      <CreditCard className="w-3 h-3" />
-                      {m ? 'Gerenciar Cobranças' : 'Matricular'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {m && (m.status === 'pendente' || m.status === 'atrasada') && (() => {
+                        const openCharge = m.charges.find(
+                          (c) => c.status === 'atrasado' || c.status === 'pendente'
+                        );
+                        if (!openCharge) return null;
+                        const pixCode = pixConfig.pixKey
+                          ? generatePixPayload({
+                              pixKey: pixConfig.pixKey,
+                              merchantName: pixConfig.merchantName,
+                              merchantCity: pixConfig.merchantCity,
+                              amountBRL: openCharge.amountBRL,
+                              txId: m.enrollmentCode,
+                              description: openCharge.cycleLabel,
+                            })
+                          : '';
+                        const msg = `Olá ${st.name}! Lembrete da sua matrícula (${m.enrollmentCode}) na ${gymName}:\nPlano: ${openCharge.cycleLabel}\nValor: ${formatBRL(openCharge.amountBRL)}\nVencimento: ${formatDateBR(openCharge.dueDateISO)}${pixCode ? `\n\nPIX Copia e Cola:\n${pixCode}` : ''}`;
+                        return (
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(msg)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 hover:border-orange-500 text-white text-[10px] font-black flex items-center gap-1"
+                            title="Enviar cobrança no WhatsApp"
+                          >
+                            <MessageCircle className="w-3 h-3 text-orange-500" />
+                            WhatsApp
+                          </a>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        onClick={() => setMembershipModalStudentId(st.id)}
+                        className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-[10px] font-black flex items-center gap-1"
+                      >
+                        <CreditCard className="w-3 h-3" />
+                        {m ? 'Gerenciar' : 'Matricular'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -1071,6 +1361,23 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                   )}
                   <button
                     type="button"
+                    onClick={() => setAnamnesisStudent(st)}
+                    className={`p-1.5 rounded-lg border ${
+                      st.anamnesis?.acceptedTerms
+                        ? 'bg-orange-500/15 border-orange-500/40 text-orange-400'
+                        : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-orange-400'
+                    }`}
+                    title={
+                      st.anamnesis?.acceptedTerms
+                        ? 'Anamnese / PAR-Q preenchida'
+                        : 'Preencher Anamnese / PAR-Q'
+                    }
+                    aria-label={`Anamnese de ${st.name}`}
+                  >
+                    <HeartPulse className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setMembershipModalStudentId(st.id)}
                     className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-orange-400 hover:bg-orange-500 hover:text-black"
                     title="Plano, matrícula e cobranças"
@@ -1133,6 +1440,17 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           onMarkChargePaid={onMarkChargePaid}
           onGenerateNextCharge={onGenerateNextStudentCharge}
           onUpdateSettings={onUpdateStudentMembershipSettings}
+        />
+      )}
+
+      {anamnesisStudent && (
+        <AnamnesisModal
+          student={anamnesisStudent}
+          onSave={(rec) => {
+            onSaveAnamnesis(anamnesisStudent.id, rec);
+            setAnamnesisStudent(null);
+          }}
+          onClose={() => setAnamnesisStudent(null)}
         />
       )}
 

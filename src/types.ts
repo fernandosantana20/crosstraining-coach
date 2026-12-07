@@ -285,6 +285,41 @@ export interface CheckInRecord {
   method: 'app' | 'qr';
 }
 
+export interface AnamnesisRecord {
+  hasHeartCondition: boolean;
+  hasChestPain: boolean;
+  hasHypertension: boolean;
+  hasJointIssue: boolean;
+  takesMedication: boolean;
+  hasRecentSurgery: boolean;
+  medicalClearance: boolean;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  observations?: string;
+  acceptedTerms: boolean;
+  updatedAtISO: string;
+}
+
+export type ClassModality =
+  | 'CrossTraining'
+  | 'WOD'
+  | 'Funcional'
+  | 'HIIT'
+  | 'Spinning'
+  | 'Mobilidade';
+
+export interface GymClassSession {
+  id: string;
+  title: string;
+  modality: ClassModality;
+  dayLabel: string; // e.g., 'Seg / Qua / Sex', 'Hoje', 'Ter / Qui'
+  time: string; // e.g., '07:00', '18:30'
+  trainerName: string;
+  capacity: number;
+  enrolledStudentIds: string[];
+  wodDescription?: string;
+}
+
 export interface Student {
   id: string;
   name: string;
@@ -309,6 +344,8 @@ export interface Student {
   activeSplitId?: string;
   assessments?: BodyAssessment[];
   checkIns?: CheckInRecord[];
+  anamnesis?: AnamnesisRecord;
+  workoutUpdatedAtISO?: string;
   membership?: StudentMembership;
 }
 

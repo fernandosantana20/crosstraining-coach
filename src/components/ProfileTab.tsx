@@ -10,8 +10,10 @@ import {
   CreditCard,
   Calendar,
   QrCode,
+  HeartPulse,
 } from 'lucide-react';
 import {
+  AnamnesisRecord,
   AppRole,
   BillingCharge,
   MembershipPlan,
@@ -24,6 +26,7 @@ import { ImageEditorModal } from './ImageEditorModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { getStatusBadgeClasses, getStatusLabel } from './MembershipModal';
 import { PixQrModal } from './PixQrModal';
+import { AnamnesisModal } from './AnamnesisModal';
 import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
 
 interface ProfileTabProps {
@@ -41,6 +44,7 @@ interface ProfileTabProps {
   onUpdateStudentAvatar: (url: string) => void;
   onUpdateTrainerInfo: (patch: Partial<TrainerAccount>) => void;
   onUpdateStudentInfo: (patch: Partial<Student>) => void;
+  onSaveAnamnesis?: (record: Omit<AnamnesisRecord, 'updatedAtISO'>) => void;
   onUpdateOwnerName: (name: string) => void;
   onLogout: () => void;
 }
@@ -60,6 +64,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onUpdateStudentAvatar,
   onUpdateTrainerInfo,
   onUpdateStudentInfo,
+  onSaveAnamnesis,
   onUpdateOwnerName,
   onLogout,
 }) => {
@@ -68,6 +73,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [ownerNameInput, setOwnerNameInput] = useState(profile.name);
   const [ownerSaved, setOwnerSaved] = useState(false);
   const [pixCharge, setPixCharge] = useState<BillingCharge | null>(null);
+  const [showAnamnesis, setShowAnamnesis] = useState(false);
 
   const isStudent = role === 'student';
   const isTrainer = role === 'trainer';
@@ -355,6 +361,30 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         );
       })()}
 
+      {/* Student PAR-Q / Anamnesis Card */}
+      {isStudent && onSaveAnamnesis && (
+        <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-wider text-orange-500 flex items-center gap-1">
+              <HeartPulse className="w-3.5 h-3.5" />
+              Ficha de Saúde (PAR-Q)
+            </p>
+            <p className="text-xs font-bold text-white mt-0.5">
+              {activeStudent.anamnesis?.acceptedTerms
+                ? `Anamnese e termo aceitos (${formatDateBR(activeStudent.anamnesis.updatedAtISO)})`
+                : 'Preencha sua anamnese e aceite o termo de responsabilidade'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAnamnesis(true)}
+            className="px-3 py-2 rounded-xl bg-orange-500 text-black text-[11px] font-black shrink-0"
+          >
+            {activeStudent.anamnesis?.acceptedTerms ? 'Ver / Atualizar' : 'Preencher'}
+          </button>
+        </div>
+      )}
+
       {/* Install PWA Tip */}
       <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 flex items-start gap-3">
         <div className="p-2 rounded-xl bg-orange-500/15 text-orange-500 shrink-0">
@@ -424,6 +454,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           onClose={() => setEditingSelfInfo(false)}
         />
       )}
+      {showAnamnesis && isStudent && onSaveAnamnesis && (
+        <AnamnesisModal
+          student={activeStudent}
+          onSave={(rec) => {
+            onSaveAnamnesis(rec);
+            setShowAnamnesis(false);
+          }}
+          onClose={() => setShowAnamnesis(false)}
+        />
+      )}
+
       {pixCharge && activeStudent.membership && (
         <PixQrModal
           studentName={activeStudent.name}
