@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   CreditCard,
   MapPin,
+  Layers,
 } from 'lucide-react';
 import {
   Exercise,
@@ -62,6 +63,7 @@ interface WorkoutsTabProps {
   onInspectExercise: (ex: Exercise) => void;
   onSelectSplit?: (splitId: string) => void;
   onCheckIn?: () => { ok: boolean; message: string };
+  onOpenGroupWorkout?: () => void;
 }
 
 export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
@@ -77,6 +79,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   onInspectExercise,
   onSelectSplit,
   onCheckIn,
+  onOpenGroupWorkout,
 }) => {
   const [expandedDayId, setExpandedDayId] = useState<string>(activePlan.days[0]?.id || '');
   const [showBuilder, setShowBuilder] = useState(false);
@@ -385,6 +388,32 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
           );
         })()}
       </div>
+
+      {/* Quick Shortcut: Train by Muscle Group (e.g. Costas + Peito) */}
+      {onOpenGroupWorkout && (
+        <button
+          type="button"
+          onClick={onOpenGroupWorkout}
+          className="w-full p-3.5 rounded-2xl bg-neutral-950 hover:bg-neutral-900 border border-neutral-800 hover:border-orange-500 flex items-center justify-between gap-3 text-left transition-all"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-500 flex items-center justify-center shrink-0">
+              <Layers className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-black text-white">
+                Malhar por Grupo Muscular
+              </p>
+              <p className="text-[11px] text-neutral-400 truncate">
+                Marque 2 ou mais membros (ex.: Costas + Peito) e escolha os exercícios
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-xl bg-orange-500 text-black text-[10px] font-black shrink-0">
+            Escolher
+          </span>
+        </button>
+      )}
 
       {/* Student's Personalized Workout Card (Enabled by Trainer) */}
       <div className="p-4 rounded-3xl bg-neutral-950 border-2 border-orange-500 space-y-3 shadow-lg shadow-orange-500/10">

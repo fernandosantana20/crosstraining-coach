@@ -34,6 +34,7 @@ export default function App() {
   const store = useAppStore();
   const [activeTab, setActiveTab] = useState<AppTab>('workouts');
   const [previewAsStudent, setPreviewAsStudent] = useState(false);
+  const [openExercisesInGroupMode, setOpenExercisesInGroupMode] = useState(false);
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [sharingStudent, setSharingStudent] = useState<Student | null>(null);
@@ -466,12 +467,35 @@ export default function App() {
               activeStudentGender={store.activeStudent.gender}
               customAnatomy={store.theme.customAnatomy}
               enabledExerciseIds={enabledExerciseIds}
+              initialGroupMode={openExercisesInGroupMode}
               onToggleExerciseForStudent={(ex) =>
                 store.toggleStudentExercise(store.activeStudent.id, ex)
               }
               onSelectExercise={handleOpenExercise}
               onToggleFavorite={store.toggleFavorite}
               onOpenCreateExercise={() => setShowCreateExercise(true)}
+              onStartGroupWorkout={(muscles, chosenExercises) => {
+                setOpenExercisesInGroupMode(false);
+                setRunningWorkout({
+                  studentId: store.activeStudent.id,
+                  studentName: store.activeStudent.name,
+                  planName: 'Treino por Grupo',
+                  day: {
+                    id: `group-${Date.now()}`,
+                    label: muscles.join(' + '),
+                    title: `Treino: ${muscles.join(' + ')}`,
+                    focusMuscles: muscles,
+                    estimatedMinutes: Math.max(20, chosenExercises.length * 8),
+                    exercises: chosenExercises.map((ex) => ({
+                      exerciseId: ex.id,
+                      sets: ex.defaultSets,
+                      reps: ex.defaultReps,
+                      restSeconds: ex.defaultRestSeconds,
+                      targetWeightKg: ex.defaultWeightKg,
+                    })),
+                  },
+                });
+              }}
             />
           )}
 
@@ -498,6 +522,10 @@ export default function App() {
                 store.selectStudentSplit(store.activeStudent.id, splitId)
               }
               onCheckIn={() => store.registerCheckIn(store.activeStudent.id, 'app')}
+              onOpenGroupWorkout={() => {
+                setOpenExercisesInGroupMode(true);
+                setActiveTab('exercises');
+              }}
             />
           )}
 

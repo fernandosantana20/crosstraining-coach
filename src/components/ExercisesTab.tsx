@@ -11,6 +11,8 @@ import {
   Check,
   Clock,
   Sparkles,
+  Layers,
+  Play,
 } from 'lucide-react';
 import { AnatomyGender, CustomAnatomyModels, EquipmentCategory, Exercise, MuscleGroup } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
@@ -30,6 +32,8 @@ interface ExercisesTabProps {
   onSelectExercise: (ex: Exercise) => void;
   onToggleFavorite: (id: string) => void;
   onOpenCreateExercise: () => void;
+  initialGroupMode?: boolean;
+  onStartGroupWorkout?: (muscles: MuscleGroup[], selectedExercises: Exercise[]) => void;
 }
 
 const EQUIPMENT_FILTERS: ('Todos' | EquipmentCategory)[] = [
@@ -57,8 +61,14 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
   onSelectExercise,
   onToggleFavorite,
   onOpenCreateExercise,
+  initialGroupMode = false,
+  onStartGroupWorkout,
 }) => {
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | 'ALL' | null>(null);
+  const [groupMode, setGroupMode] = useState<boolean>(initialGroupMode);
+  const [selectedGroups, setSelectedGroups] = useState<MuscleGroup[]>([]);
+  const [showingGroupExercises, setShowingGroupExercises] = useState<boolean>(false);
+  const [pickedExerciseIds, setPickedExerciseIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<'grid' | 'body'>('grid');
   const [anatomyGender, setAnatomyGender] = useState<AnatomyGender>(activeStudentGender);
   const [search, setSearch] = useState('');
@@ -66,6 +76,68 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
   useEffect(() => {
     setAnatomyGender(activeStudentGender);
   }, [activeStudentGender]);
+
+  useEffect(() => {
+    if (initialGroupMode) {
+      setGroupMode(true);
+      setSelectedMuscle(null);
+      setShowingGroupExercises(false);
+    }
+  }, [initialGroupMode]);
+
+  const toggleGroupMuscle = (muscle: MuscleGroup) => {
+    setSelectedGroups((prev) =>
+      prev.includes(muscle) ? prev.filter((m) => m !== muscle) : [...prev, muscle]
+    );
+  };
+
+  const handleOpenGroupExercises = () => {
+    if (selectedGroups.length === 0) return;
+    // Pre-select up to 3 exercises per chosen muscle group so user can tweak or start immediately
+    const initialPicked = new Set<string>();
+    for (const g of selectedGroups) {
+      const groupEx = exercises.filter((ex) => ex.primaryMuscle === g);
+      groupEx.slice(0, 3).forEach((ex) => initialPicked.add(ex.id));
+    }
+    setPickedExerciseIds(initialPicked);
+    setShowingGroupExercises(true);
+  };
+
+  const togglePickedExercise = (exId: string) => {
+    setPickedExerciseIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(exId)) next.delete(exId);
+      else next.add(exId);
+      return next;
+    });
+  };
+
+  const toggleAllInGroup = (group: MuscleGroup) => {
+    const groupIds = exercises.filter((ex) => ex.primaryMuscle === group).map((ex) => ex.id);
+    const allSelected = groupIds.every((id) => pickedExerciseIds.has(id));
+    setPickedExerciseIds((prev) => {
+      const next = new Set(prev);
+      for (const id of groupIds) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleLaunchGroupWorkout = () => {
+    if (!onStartGroupWorkout || pickedExerciseIds.size === 0) return;
+    const chosen: Exercise[] = [];
+    for (const g of selectedGroups) {
+      for (const ex of exercises) {
+        if (ex.primaryMuscle === g && pickedExerciseIds.has(ex.id)) {
+          chosen.push(ex);
+        }
+      }
+    }
+    if (chosen.length === 0) return;
+    onStartGroupWorkout(selectedGroups, chosen);
+  };
   const [equipmentFilter, setEquipmentFilter] = useState<'Todos' | EquipmentCategory>('Todos');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
 
@@ -188,8 +260,174 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
         ))}
       </div>
 
-      {/* Muscle Selector View */}
-      {!isListingMode ? (
+      {/* Multi-Group Workout Mode Banner */}
+      {!isListingMode && !showingGroupExercises && (
+        <div
+          className={`p-3 rounded-2xl border transition-all ${
+            groupMode
+              ? 'bg-orange-500/15 border-orange-500'
+              : 'bg-neutral-950 border-neutral-800'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-black text-white flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                Malhar por Grupo Muscular
+              </p>
+              <p className="text-[10px] text-neutral-400 mt-0.5">
+                {groupMode
+                  ? 'Marque 1 ou mais membros abaixo (ex.: Costas + Peito) e escolha os exercícios'
+                  : 'Combine vários membros no mesmo treino (ex.: Costas + Peito)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setGroupMode((v) => !v);
+                setSelectedGroups([]);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition-colors ${
+                groupMode
+                  ? 'bg-black text-white border border-neutral-700'
+                  : 'bg-orange-500 text-black'
+              }`}
+            >
+              {groupMode ? 'Cancelar' : 'Selecionar Grupos'}
+            </button>
+          </div>
+
+          {groupMode && selectedGroups.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-orange-500/30 space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {selectedGroups.map((g) => (
+                  <span
+                    key={g}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-500 text-black text-[10px] font-black"
+                  >
+                    {g}
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenGroupExercises}
+                className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black font-black text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-orange-500/20"
+              >
+                <Check className="w-4 h-4" />
+                Ver Exercícios de {selectedGroups.join(' + ')} →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Multi-Group Exercise Picker View (Grouped by Selected Muscle!) */}
+      {showingGroupExercises ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowingGroupExercises(false)}
+              className="inline-flex items-center gap-1 text-xs font-bold text-orange-400 hover:text-orange-300"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Alterar grupos
+            </button>
+            <span className="text-xs font-black text-white">
+              {pickedExerciseIds.size} exercício(s) marcado(s)
+            </span>
+          </div>
+
+          {onStartGroupWorkout && (
+            <button
+              type="button"
+              disabled={pickedExerciseIds.size === 0}
+              onClick={handleLaunchGroupWorkout}
+              className="w-full py-3.5 rounded-2xl bg-orange-500 disabled:opacity-40 hover:bg-orange-400 text-black font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25"
+            >
+              <Play className="w-4 h-4 fill-black" />
+              INICIAR TREINO: {selectedGroups.join(' + ').toUpperCase()} ({pickedExerciseIds.size})
+            </button>
+          )}
+
+          {selectedGroups.map((group) => {
+            const groupExercises = exercises.filter((ex) => ex.primaryMuscle === group);
+            const allChecked =
+              groupExercises.length > 0 &&
+              groupExercises.every((ex) => pickedExerciseIds.has(ex.id));
+
+            return (
+              <div key={group} className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-orange-500" />
+                    <h3 className="text-xs font-black uppercase tracking-wider text-white">
+                      {group}{' '}
+                      <span className="text-neutral-500 font-bold">
+                        ({groupExercises.filter((ex) => pickedExerciseIds.has(ex.id)).length}/
+                        {groupExercises.length})
+                      </span>
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleAllInGroup(group)}
+                    className="text-[10px] font-bold text-orange-400 hover:underline"
+                  >
+                    {allChecked ? 'Desmarcar todos' : 'Marcar todos'}
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {groupExercises.map((ex) => {
+                    const checked = pickedExerciseIds.has(ex.id);
+                    return (
+                      <div
+                        key={ex.id}
+                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all ${
+                          checked
+                            ? 'bg-orange-500/10 border-orange-500'
+                            : 'bg-neutral-950 border-neutral-800'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => togglePickedExercise(ex.id)}
+                          className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                            checked
+                              ? 'bg-orange-500 border-orange-400 text-black'
+                              : 'bg-black border-neutral-700 text-transparent'
+                          }`}
+                          aria-label={`Selecionar ${ex.name}`}
+                        >
+                          <Check className="w-4 h-4 stroke-[3]" />
+                        </button>
+                        <div
+                          onClick={() => togglePickedExercise(ex.id)}
+                          className="flex-1 min-w-0 cursor-pointer"
+                        >
+                          <p className="text-xs font-black text-white truncate">{ex.name}</p>
+                          <p className="text-[10px] text-neutral-400 truncate">
+                            {ex.equipment} • {ex.defaultSets}x{ex.defaultReps}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onSelectExercise(ex)}
+                          className="px-2 py-1 rounded-lg bg-black border border-neutral-800 text-[10px] font-bold text-neutral-300 hover:text-orange-400 shrink-0"
+                        >
+                          Guia 3D
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : !isListingMode ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             {/* Masculino / Feminino 3D Model Toggle */}
@@ -248,27 +486,53 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
 
           {viewMode === 'grid' ? (
             <div className="grid grid-cols-3 gap-2.5">
-              {MUSCLE_GROUPS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setSelectedMuscle(m.id)}
-                  className="group flex flex-col items-center p-2.5 rounded-2xl bg-neutral-950 hover:bg-neutral-900 border border-neutral-800 hover:border-orange-500/60 transition-all active:scale-95"
-                >
-                  <MuscleAvatar
-                    muscle={m.id}
-                    gender={anatomyGender}
-                    customAnatomy={customAnatomy}
-                    size={68}
-                  />
-                  <span className="mt-1.5 text-xs font-bold text-white group-hover:text-orange-400 transition-colors">
-                    {m.label}
-                  </span>
-                  <span className="text-[10px] text-neutral-500">
-                    {countByMuscle[m.id] || 0} exerc.
-                  </span>
-                </button>
-              ))}
+              {MUSCLE_GROUPS.map((m) => {
+                const isGroupChecked = groupMode && selectedGroups.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() =>
+                      groupMode ? toggleGroupMuscle(m.id) : setSelectedMuscle(m.id)
+                    }
+                    className={`relative group flex flex-col items-center p-2.5 rounded-2xl border transition-all active:scale-95 ${
+                      isGroupChecked
+                        ? 'bg-orange-500/15 border-orange-500 shadow-lg shadow-orange-500/15'
+                        : 'bg-neutral-950 hover:bg-neutral-900 border-neutral-800 hover:border-orange-500/60'
+                    }`}
+                  >
+                    {groupMode && (
+                      <span
+                        className={`absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center border ${
+                          isGroupChecked
+                            ? 'bg-orange-500 border-orange-400 text-black'
+                            : 'bg-black/80 border-neutral-700 text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                    )}
+                    <MuscleAvatar
+                      muscle={m.id}
+                      gender={anatomyGender}
+                      customAnatomy={customAnatomy}
+                      size={68}
+                    />
+                    <span
+                      className={`mt-1.5 text-xs font-bold transition-colors ${
+                        isGroupChecked
+                          ? 'text-orange-400'
+                          : 'text-white group-hover:text-orange-400'
+                      }`}
+                    >
+                      {m.label}
+                    </span>
+                    <span className="text-[10px] text-neutral-500">
+                      {countByMuscle[m.id] || 0} exerc.
+                    </span>
+                  </button>
+                );
+              })}
 
               <button
                 type="button"
@@ -290,7 +554,9 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
               <FullBodyMap
                 gender={anatomyGender}
                 customAnatomy={customAnatomy}
-                onSelectMuscle={(m) => setSelectedMuscle(m)}
+                onSelectMuscle={(m) =>
+                  groupMode ? toggleGroupMuscle(m) : setSelectedMuscle(m)
+                }
               />
               <div className="flex justify-center pt-1">
                 <button
