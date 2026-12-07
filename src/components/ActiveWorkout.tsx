@@ -292,6 +292,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
               primaryMuscle={currentEx.primaryMuscle}
               gender={studentGender}
               customAnatomy={customAnatomy}
+              exerciseName={currentEx.name}
               showControls
             />
 

@@ -26,6 +26,28 @@ import {
   WorkoutSession,
 } from '../types';
 import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
+import { resolveExerciseMedia } from '../utils/exerciseMedia';
+
+const BUILDER_MUSCLES: MuscleGroup[] = [
+  'Peito',
+  'Costas',
+  'Ombros',
+  'Bíceps',
+  'Tríceps',
+  'Pernas',
+  'Glúteos',
+  'Panturrilhas',
+  'Abdômen',
+  'Cardio',
+];
+
+const QUICK_MUSCLE_COMBOS: ReadonlyArray<{ label: string; muscles: MuscleGroup[] }> = [
+  { label: 'Costas + Bíceps', muscles: ['Costas', 'Bíceps'] },
+  { label: 'Peito + Tríceps', muscles: ['Peito', 'Tríceps'] },
+  { label: 'Costas + Peito', muscles: ['Costas', 'Peito'] },
+  { label: 'Pernas + Glúteos', muscles: ['Pernas', 'Glúteos'] },
+  { label: 'Ombros + Abdômen', muscles: ['Ombros', 'Abdômen'] },
+];
 
 interface WorkoutsTabProps {
   plans: WorkoutPlan[];
@@ -62,14 +84,66 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
 
   const [planName, setPlanName] = useState('');
   const [dayTitle, setDayTitle] = useState('Meu Treino Personalizado');
+  const [selectedMuscles, setSelectedMuscles] = useState<MuscleGroup[]>(['Costas', 'Bíceps']);
   const [selectedExIds, setSelectedExIds] = useState<string[]>([]);
 
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
+
+  const toggleBuilderMuscle = (muscle: MuscleGroup) => {
+    setSelectedMuscles((prev) =>
+      prev.includes(muscle) ? prev.filter((m) => m !== muscle) : [...prev, muscle]
+    );
+  };
+
+  const applyMuscleCombo = (muscles: MuscleGroup[], autoPickPerMuscle = 3) => {
+    setSelectedMuscles(muscles);
+    const autoIds: string[] = [];
+    for (const muscle of muscles) {
+      const groupExs = exercises.filter((ex) => ex.primaryMuscle === muscle).slice(0, autoPickPerMuscle);
+      for (const ex of groupExs) autoIds.push(ex.id);
+    }
+    setSelectedExIds(autoIds);
+    setPlanName(`Treino ${muscles.join(' + ')}`);
+    setDayTitle(`Treino de Hoje — ${muscles.join(' + ')}`);
+    setShowBuilder(true);
+  };
+
+  const autoSelectForMuscle = (muscle: MuscleGroup, count = 4) => {
+    const groupIds = exercises
+      .filter((ex) => ex.primaryMuscle === muscle)
+      .slice(0, count)
+      .map((ex) => ex.id);
+    setSelectedExIds((prev) => Array.from(new Set([...prev, ...groupIds])));
+  };
 
   const toggleBuilderEx = (id: string) => {
     setSelectedExIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  };
+
+  const handleStartBuilderNow = () => {
+    if (selectedExIds.length === 0) return;
+    const chosenExercises = selectedExIds
+      .map((id) => exerciseMap.get(id))
+      .filter((x): x is Exercise => Boolean(x));
+    const focusMuscles = Array.from(new Set(chosenExercises.map((ex) => ex.primaryMuscle)));
+    const title = dayTitle.trim() || `Treino ${focusMuscles.join(' + ')}`;
+    onStartWorkout(planName.trim() || title, {
+      id: `quick-muscle-${Date.now()}`,
+      label: focusMuscles.join(' + ') || 'Hoje',
+      title,
+      focusMuscles,
+      estimatedMinutes: Math.max(25, chosenExercises.length * 7),
+      exercises: chosenExercises.map((ex) => ({
+        exerciseId: ex.id,
+        sets: ex.defaultSets,
+        reps: ex.defaultReps,
+        restSeconds: ex.defaultRestSeconds,
+        targetWeightKg: ex.defaultWeightKg,
+      })),
+    });
+    setShowBuilder(false);
   };
 
   const handleSaveCustomPlan = (e: React.FormEvent) => {
@@ -561,15 +635,60 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
         </div>
       </div>
 
+      {/* Montar Treino de Hoje por Parte do Corpo (3 a 4+ exercícios por membro) */}
+      <div className="rounded-3xl border border-orange-500/40 bg-gradient-to-br from-orange-500/15 via-neutral-950 to-black p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-orange-500 text-black">
+              <Dumbbell className="w-3 h-3" />
+              Treino por Parte do Corpo
+            </span>
+            <h2 className="text-sm font-black text-white mt-1">
+              O que você vai malhar hoje?
+            </h2>
+            <p className="text-[11px] text-neutral-400">
+              Escolha os grupos musculares e marque 3, 4 ou mais máquinas diferentes para cada parte.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_MUSCLE_COMBOS.map((combo) => (
+            <button
+              key={combo.label}
+              type="button"
+              onClick={() => applyMuscleCombo(combo.muscles, 3)}
+              className="px-3 py-1.5 rounded-xl bg-black hover:bg-orange-500 text-white hover:text-black border border-neutral-800 hover:border-orange-400 text-[11px] font-bold transition-colors"
+            >
+              {combo.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowBuilder(true)}
+          className="w-full py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-black font-black text-xs flex items-center justify-center gap-2 transition-all active:scale-95"
+        >
+          <Plus className="w-4 h-4" />
+          Montar Treino Personalizado por Músculo
+        </button>
+      </div>
+
       {/* Custom Plan Builder Modal */}
       {showBuilder && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm">
           <form
             onSubmit={handleSaveCustomPlan}
-            className="w-full max-w-md max-h-[90vh] bg-neutral-950 border border-neutral-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
+            className="w-full max-w-md max-h-[92vh] bg-neutral-950 border border-neutral-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
           >
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-neutral-800 bg-black">
-              <h3 className="text-sm font-black text-white">Criar Ficha Personalizada</h3>
+              <div>
+                <h3 className="text-sm font-black text-white">Montar Treino por Parte do Corpo</h3>
+                <p className="text-[10px] text-neutral-400">
+                  Selecione os grupos e marque 3 a 4+ exercícios por membro
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowBuilder(false)}
@@ -579,82 +698,185 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
               </button>
             </div>
 
-            <div className="overflow-y-auto p-4 space-y-3">
-              <div>
-                <label className="text-xs font-bold text-neutral-300">Nome da Ficha</label>
-                <input
-                  type="text"
-                  required
-                  value={planName}
-                  onChange={(e) => setPlanName(e.target.value)}
-                  placeholder="Ex: Treino de Braços & Peito"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-neutral-300">Título da Sessão</label>
-                <input
-                  type="text"
-                  value={dayTitle}
-                  onChange={(e) => setDayTitle(e.target.value)}
-                  placeholder="Ex: Treino A — Superiores"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-neutral-300">
-                    Selecione os Exercícios
+            <div className="overflow-y-auto p-4 space-y-4">
+              {/* Step 1: Select Muscle Groups */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-white">
+                    1. Quais partes você vai treinar?
                   </label>
-                  <span className="text-xs font-black text-orange-400">
-                    {selectedExIds.length} selecionado(s)
+                  <span className="text-[10px] font-bold text-orange-400">
+                    {selectedMuscles.length} parte(s)
                   </span>
                 </div>
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                  {exercises.map((ex) => {
-                    const checked = selectedExIds.includes(ex.id);
+                <div className="flex flex-wrap gap-1.5">
+                  {BUILDER_MUSCLES.map((muscle) => {
+                    const active = selectedMuscles.includes(muscle);
+                    const countInGroup = exercises.filter(
+                      (ex) => ex.primaryMuscle === muscle && selectedExIds.includes(ex.id)
+                    ).length;
                     return (
                       <button
-                        key={ex.id}
+                        key={muscle}
                         type="button"
-                        onClick={() => toggleBuilderEx(ex.id)}
-                        className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between transition-colors ${
-                          checked
-                            ? 'bg-orange-500/15 border-orange-500 text-white'
-                            : 'bg-black border-neutral-800 text-neutral-300'
+                        onClick={() => toggleBuilderMuscle(muscle)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+                          active
+                            ? 'bg-orange-500 text-black border-orange-400'
+                            : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
                         }`}
                       >
-                        <div className="min-w-0 pr-2">
-                          <p className="text-xs font-bold truncate">{ex.name}</p>
-                          <p className="text-[10px] text-neutral-400 truncate">
-                            {ex.primaryMuscle} • {ex.equipment}
-                          </p>
-                        </div>
-                        <div
-                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                            checked
-                              ? 'bg-orange-500 border-orange-500 text-black'
-                              : 'border-neutral-700'
-                          }`}
-                        >
-                          {checked && <CheckCircle2 className="w-3.5 h-3.5" />}
-                        </div>
+                        {muscle}
+                        {countInGroup > 0 ? ` (${countInGroup})` : ''}
                       </button>
                     );
                   })}
                 </div>
               </div>
+
+              {/* Step 2: Exercises separated by each chosen muscle group */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-white">
+                    2. Escolha 3 a 4+ exercícios por parte
+                  </label>
+                  <span className="text-xs font-black text-orange-400">
+                    {selectedExIds.length} no total
+                  </span>
+                </div>
+
+                {selectedMuscles.length === 0 ? (
+                  <p className="text-xs text-neutral-400 text-center py-6 rounded-2xl border border-dashed border-neutral-800">
+                    Marque acima pelo menos uma parte do corpo (ex: Costas, Peito, Pernas ou Glúteos).
+                  </p>
+                ) : (
+                  selectedMuscles.map((muscle) => {
+                    const groupExercises = exercises.filter((ex) => ex.primaryMuscle === muscle);
+                    const selectedInGroup = groupExercises.filter((ex) =>
+                      selectedExIds.includes(ex.id)
+                    ).length;
+                    const hitTarget = selectedInGroup >= 3;
+
+                    return (
+                      <div
+                        key={muscle}
+                        className="rounded-2xl border border-neutral-800 bg-black/70 p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-white">{muscle}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                hitTarget
+                                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                                  : 'bg-orange-500/15 text-orange-400 border border-orange-500/30'
+                              }`}
+                            >
+                              {selectedInGroup} selecionado(s) {hitTarget ? '✓' : '· meta 3–4'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => autoSelectForMuscle(muscle, 4)}
+                            className="px-2 py-1 rounded-lg bg-neutral-900 hover:bg-orange-500 text-[10px] font-bold text-orange-400 hover:text-black border border-neutral-800 transition-colors"
+                          >
+                            Marcar 4
+                          </button>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {groupExercises.map((ex) => {
+                            const checked = selectedExIds.includes(ex.id);
+                            const media = resolveExerciseMedia(ex.name);
+                            return (
+                              <button
+                                key={ex.id}
+                                type="button"
+                                onClick={() => toggleBuilderEx(ex.id)}
+                                className={`w-full text-left p-2 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
+                                  checked
+                                    ? 'bg-orange-500/15 border-orange-500 text-white'
+                                    : 'bg-neutral-950 border-neutral-800 text-neutral-300'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {media && (
+                                    <img
+                                      src={media.imgUrl}
+                                      alt={ex.name}
+                                      loading="lazy"
+                                      className="w-10 h-10 rounded-lg object-contain bg-white p-0.5 shrink-0"
+                                    />
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold truncate">{ex.name}</p>
+                                    <p className="text-[10px] text-neutral-400 truncate">
+                                      {ex.equipment}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                                    checked
+                                      ? 'bg-orange-500 border-orange-500 text-black'
+                                      : 'border-neutral-700'
+                                  }`}
+                                >
+                                  {checked && <CheckCircle2 className="w-3.5 h-3.5" />}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Optional Name to Save as Plan */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-neutral-800">
+                <div>
+                  <label className="text-[11px] font-bold text-neutral-400">
+                    Nome da Ficha (para salvar)
+                  </label>
+                  <input
+                    type="text"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    placeholder={`Ex: ${selectedMuscles.join(' + ') || 'Costas + Bíceps'}`}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-neutral-400">Título da Sessão</label>
+                  <input
+                    type="text"
+                    value={dayTitle}
+                    onChange={(e) => setDayTitle(e.target.value)}
+                    placeholder="Ex: Treino de Hoje"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="p-4 border-t border-neutral-800 bg-black">
+            <div className="p-4 border-t border-neutral-800 bg-black flex gap-2">
+              <button
+                type="button"
+                disabled={selectedExIds.length === 0}
+                onClick={handleStartBuilderNow}
+                className="flex-1 py-3 rounded-2xl bg-orange-500 disabled:opacity-40 hover:bg-orange-400 text-black font-black text-xs flex items-center justify-center gap-1.5 transition-all"
+              >
+                <Play className="w-3.5 h-3.5 fill-black" />
+                Iniciar Agora ({selectedExIds.length})
+              </button>
               <button
                 type="submit"
                 disabled={!planName.trim() || selectedExIds.length === 0}
-                className="w-full py-3 rounded-2xl bg-orange-500 disabled:opacity-40 hover:bg-orange-400 text-black font-black text-sm transition-all"
+                className="px-4 py-3 rounded-2xl bg-neutral-900 disabled:opacity-40 hover:bg-neutral-800 text-white border border-neutral-700 font-bold text-xs transition-all"
               >
-                Salvar e Ativar Ficha
+                Salvar Ficha
               </button>
             </div>
           </form>

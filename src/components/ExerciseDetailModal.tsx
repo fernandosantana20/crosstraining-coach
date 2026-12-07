@@ -267,6 +267,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   primaryMuscle={exercise.primaryMuscle}
                   gender={activeStudentGender}
                   customAnatomy={customAnatomy}
+                  exerciseName={exercise.name}
                   showControls
                 />
               )}

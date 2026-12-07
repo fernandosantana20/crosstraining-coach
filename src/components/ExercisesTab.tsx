@@ -368,6 +368,7 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
                           primaryMuscle={ex.primaryMuscle}
                           gender={anatomyGender}
                           customAnatomy={customAnatomy}
+                          exerciseName={ex.name}
                           compact
                         />
                       )}

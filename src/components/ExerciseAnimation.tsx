@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { AnatomyGender, AnimationType, CustomAnatomyModels, MuscleGroup } from '../types';
+import { resolveExerciseMedia } from '../utils/exerciseMedia';
 import { getMuscleRegion, resolveAnatomyImage } from './MuscleAvatar';
 
 interface ExerciseAnimationProps {
@@ -11,6 +12,7 @@ interface ExerciseAnimationProps {
   compact?: boolean;
   showControls?: boolean;
   className?: string;
+  exerciseName?: string;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -23,7 +25,9 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
   compact = false,
   showControls = false,
   className = '',
+  exerciseName,
 }) => {
+  const media = exerciseName ? resolveExerciseMedia(exerciseName) : null;
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<number>(1);
   const [progress, setProgress] = useState(0); // 0 to 1 smooth wave
@@ -67,8 +71,25 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
   const region = getMuscleRegion(primaryMuscle, gender);
   const anatomyImgSrc = resolveAnatomyImage(gender, region.view, customAnatomy);
 
-  // Compact thumbnail for exercise list cards: live pulsing 3D reference anatomy!
+  // Compact thumbnail for exercise list cards: real JPG thumbnail (or pulsing 3D anatomy fallback)
   if (compact) {
+    if (media) {
+      return (
+        <div
+          className={`relative overflow-hidden rounded-xl bg-white border border-neutral-800 h-20 flex items-center justify-center p-1 ${className}`}
+        >
+          <img
+            src={media.imgUrl}
+            alt={exerciseName ?? primaryMuscle}
+            loading="lazy"
+            className="w-full h-full object-contain select-none"
+          />
+          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-black text-orange-400">
+            3D
+          </span>
+        </div>
+      );
+    }
     if (primaryMuscle === 'Cardio') {
       return (
         <div
@@ -706,23 +727,31 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
     <div
       className={`relative overflow-hidden rounded-2xl bg-gradient-to-b from-neutral-950 to-black border border-neutral-800 ${className}`}
     >
-      {/* Dual-Stage Studio View: Left = Apparatus Trajectory | Right = Live 3D Anatomical Muscle Activator */}
+      {/* Dual-Stage Studio View: Left = Real 3D Exercise GIF (or vector fallback) | Right = Live 3D Anatomical Muscle Activator */}
       <div className="grid grid-cols-12 items-center h-48 sm:h-52">
-        {/* Left: Apparatus Biomechanics */}
-        <div className="col-span-7 h-full relative">
-          <svg
-            viewBox="0 0 280 172"
-            className="w-full h-full select-none"
-            aria-label={`Demonstração animada de ${animationType}`}
-          >
-            <defs>
-              <pattern id="grid-app" width="20" height="20" patternUnits="userSpaceOnUse">
-                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1F1F1F" strokeWidth="0.6" />
-              </pattern>
-            </defs>
-            <rect width="280" height="172" fill="url(#grid-app)" opacity="0.65" />
-            {renderScene()}
-          </svg>
+        {/* Left: Real 3D Exercise GIF or Apparatus Biomechanics */}
+        <div className={`col-span-7 h-full relative ${media ? 'bg-white flex items-center justify-center p-1.5' : ''}`}>
+          {media ? (
+            <img
+              src={playing ? media.gifUrl : media.imgUrl}
+              alt={`Demonstração animada de ${exerciseName ?? animationType}`}
+              className="w-full h-full object-contain select-none"
+            />
+          ) : (
+            <svg
+              viewBox="0 0 280 172"
+              className="w-full h-full select-none"
+              aria-label={`Demonstração animada de ${animationType}`}
+            >
+              <defs>
+                <pattern id="grid-app" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1F1F1F" strokeWidth="0.6" />
+                </pattern>
+              </defs>
+              <rect width="280" height="172" fill="url(#grid-app)" opacity="0.65" />
+              {renderScene()}
+            </svg>
+          )}
         </div>
 
         {/* Right: Synchronized 3D Reference Model with Live Orange Muscle Activation */}
@@ -812,13 +841,19 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
 
       {/* Top Left Muscle & Phase Badges */}
       <div className="absolute top-2 left-2 flex items-center gap-1.5">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-orange-500/20 text-orange-400 border border-orange-500/40 backdrop-blur-md">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black text-orange-400 border border-orange-500/40 backdrop-blur-md ${
+            media ? 'bg-black/85' : 'bg-orange-500/20'
+          }`}
+        >
           <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
           {primaryMuscle}
         </span>
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/85 text-neutral-300 border border-neutral-800">
-          {isConcentric ? 'Contração' : 'Retorno'}
-        </span>
+        {!media && (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/85 text-neutral-300 border border-neutral-800">
+            {isConcentric ? 'Contração' : 'Retorno'}
+          </span>
+        )}
       </div>
 
       {/* Bottom Controls */}
@@ -832,20 +867,21 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           </button>
-          {[0.5, 1, 1.5].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSpeed(s)}
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold transition-colors ${
-                speed === s
-                  ? 'bg-orange-500 text-black'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              {s}x
-            </button>
-          ))}
+          {!media &&
+            [0.5, 1, 1.5].map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSpeed(s)}
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold transition-colors ${
+                  speed === s
+                    ? 'bg-orange-500 text-black'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                {s}x
+              </button>
+            ))}
         </div>
       )}
     </div>
