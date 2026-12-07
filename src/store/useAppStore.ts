@@ -597,7 +597,42 @@ export function useAppStore() {
   // never get overwritten by stale Supabase Realtime echoes from earlier upserts.
   const pendingStudentTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const pendingTrainerTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingSettingsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastLocalWriteRef = useRef<Record<string, number>>({});
+
+  const syncAppSettingsToCloud = useCallback(
+    (payload: {
+      theme: AppThemeConfig;
+      profile: UserProfile;
+      membershipPlans: MembershipPlan[];
+      pixConfig: PixConfig;
+    }) => {
+      if (!supabase) return;
+      const sb = supabase;
+      lastLocalWriteRef.current['app_settings'] = Date.now();
+      if (pendingSettingsTimerRef.current) {
+        clearTimeout(pendingSettingsTimerRef.current);
+      }
+      pendingSettingsTimerRef.current = setTimeout(() => {
+        pendingSettingsTimerRef.current = null;
+        lastLocalWriteRef.current['app_settings'] = Date.now();
+        sb.from('app_settings')
+          .upsert({
+            id: 'default',
+            theme: payload.theme,
+            profile: payload.profile,
+            membership_plans: payload.membershipPlans,
+            pix_config: payload.pixConfig,
+            updated_at: new Date().toISOString(),
+          })
+          .then(({ error }) => {
+            if (error) setCloudStatus('error');
+            else setCloudStatus('synced');
+          });
+      }, 350);
+    },
+    []
+  );
 
   // Persist locally on every change
   useEffect(() => {
@@ -608,7 +643,7 @@ export function useAppStore() {
     }
   }, [state]);
 
-  // Apply live theme CSS variables
+  // Apply live theme CSS variables + browser theme-color & document title
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--brand-accent', state.theme.accentColor || '#FF6B00');
@@ -618,6 +653,13 @@ export function useAppStore() {
       '--font-sans',
       `'${state.theme.fontFamily || 'Inter'}', -apple-system, BlinkMacSystemFont, sans-serif`
     );
+    if (state.theme.appName) {
+      document.title = `${state.theme.appName} — Treinador Móvel`;
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', state.theme.backgroundColor || '#000000');
+    }
   }, [state.theme]);
 
   const syncStudentToCloud = useCallback((student: Student) => {
@@ -667,11 +709,12 @@ export function useAppStore() {
     async function hydrateFromCloud() {
       try {
         setCloudStatus('connecting');
-        const [studentsRes, trainersRes, sessionsRes, overridesRes] = await Promise.all([
+        const [studentsRes, trainersRes, sessionsRes, overridesRes, settingsRes] = await Promise.all([
           sb.from('students').select('*').order('updated_at', { ascending: false }),
           sb.from('trainers').select('*').order('updated_at', { ascending: false }),
           sb.from('workout_sessions').select('*').order('date_iso', { ascending: false }),
           sb.from('exercise_overrides').select('*'),
+          sb.from('app_settings').select('*').eq('id', 'default').maybeSingle(),
         ]);
 
         if (cancelled) return;
@@ -729,6 +772,38 @@ export function useAppStore() {
             }));
 
           const activeStillExists = cloudStudents.some((s) => s.id === prev.activeStudentId);
+          const cloudSettings = settingsRes?.data as {
+            theme?: Partial<AppThemeConfig>;
+            profile?: Partial<UserProfile>;
+            membership_plans?: MembershipPlan[];
+            pix_config?: Partial<PixConfig>;
+          } | null;
+
+          const nextTheme: AppThemeConfig =
+            cloudSettings?.theme && Object.keys(cloudSettings.theme).length > 0
+              ? {
+                  ...DEFAULT_THEME,
+                  ...cloudSettings.theme,
+                  customAnatomy: { ...(cloudSettings.theme.customAnatomy || {}) },
+                }
+              : prev.theme;
+
+          const nextProfile: UserProfile =
+            cloudSettings?.profile && Object.keys(cloudSettings.profile).length > 0
+              ? { ...prev.profile, ...cloudSettings.profile }
+              : prev.profile;
+
+          const nextPlans: MembershipPlan[] =
+            Array.isArray(cloudSettings?.membership_plans) &&
+            cloudSettings.membership_plans.length > 0
+              ? cloudSettings.membership_plans
+              : prev.membershipPlans;
+
+          const nextPix: PixConfig =
+            cloudSettings?.pix_config && Object.keys(cloudSettings.pix_config).length > 0
+              ? { ...prev.pixConfig, ...cloudSettings.pix_config }
+              : prev.pixConfig;
+
           return {
             ...prev,
             trainers: cloudTrainers.length ? cloudTrainers : prev.trainers,
@@ -736,6 +811,10 @@ export function useAppStore() {
             activeStudentId: activeStillExists ? prev.activeStudentId : cloudStudents[0].id,
             sessions: cloudSessions.length ? cloudSessions : prev.sessions,
             exercises: [...customFromCloud, ...mergedBuiltIn],
+            theme: nextTheme,
+            profile: nextProfile,
+            membershipPlans: nextPlans,
+            pixConfig: nextPix,
           };
         });
 
@@ -815,6 +894,45 @@ export function useAppStore() {
             if (prev.sessions.some((s) => s.id === incoming.id)) return prev;
             return { ...prev, sessions: [incoming, ...prev.sessions] };
           });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'app_settings' },
+        (payload) => {
+          if (!payload.new) return;
+          if (Date.now() - (lastLocalWriteRef.current['app_settings'] || 0) < 2500) {
+            return;
+          }
+          const row = payload.new as {
+            theme?: Partial<AppThemeConfig>;
+            profile?: Partial<UserProfile>;
+            membership_plans?: MembershipPlan[];
+            pix_config?: Partial<PixConfig>;
+          };
+          setState((prev) => ({
+            ...prev,
+            theme:
+              row.theme && Object.keys(row.theme).length > 0
+                ? {
+                    ...DEFAULT_THEME,
+                    ...row.theme,
+                    customAnatomy: { ...(row.theme.customAnatomy || {}) },
+                  }
+                : prev.theme,
+            profile:
+              row.profile && Object.keys(row.profile).length > 0
+                ? { ...prev.profile, ...row.profile }
+                : prev.profile,
+            membershipPlans:
+              Array.isArray(row.membership_plans) && row.membership_plans.length > 0
+                ? row.membership_plans
+                : prev.membershipPlans,
+            pixConfig:
+              row.pix_config && Object.keys(row.pix_config).length > 0
+                ? { ...prev.pixConfig, ...row.pix_config }
+                : prev.pixConfig,
+          }));
         }
       )
       .subscribe();
@@ -1045,14 +1163,20 @@ export function useAppStore() {
   // ================= MEMBERSHIP PLANS & RECURRING BILLING =================
   const updateMembershipPlan = useCallback(
     (planId: BillingCycle, patch: Partial<Pick<MembershipPlan, 'priceBRL' | 'description' | 'active'>>) => {
-      setState((prev) => ({
-        ...prev,
-        membershipPlans: prev.membershipPlans.map((p) =>
+      setState((prev) => {
+        const nextPlans = prev.membershipPlans.map((p) =>
           p.id === planId ? { ...p, ...patch } : p
-        ),
-      }));
+        );
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: nextPlans,
+          pixConfig: prev.pixConfig,
+        });
+        return { ...prev, membershipPlans: nextPlans };
+      });
     },
-    []
+    [syncAppSettingsToCloud]
   );
 
   const enrollOrChangeStudentPlan = useCallback(
@@ -1527,12 +1651,21 @@ export function useAppStore() {
   );
 
   // ================= PIX CONFIG, SPLITS (A/B/C/D/E), ASSESSMENTS & CHECK-IN =================
-  const updatePixConfig = useCallback((patch: Partial<PixConfig>) => {
-    setState((prev) => ({
-      ...prev,
-      pixConfig: { ...prev.pixConfig, ...patch },
-    }));
-  }, []);
+  const updatePixConfig = useCallback(
+    (patch: Partial<PixConfig>) => {
+      setState((prev) => {
+        const nextPix = { ...prev.pixConfig, ...patch };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: nextPix,
+        });
+        return { ...prev, pixConfig: nextPix };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
 
   const selectStudentSplit = useCallback(
     (studentId: string, splitId: string) => {
@@ -1980,32 +2113,55 @@ export function useAppStore() {
     []
   );
 
-  const updateTheme = useCallback((patch: Partial<AppThemeConfig>) => {
-    setState((prev) => ({
-      ...prev,
-      theme: { ...prev.theme, ...patch },
-    }));
-  }, []);
+  const updateTheme = useCallback(
+    (patch: Partial<AppThemeConfig>) => {
+      setState((prev) => {
+        const nextTheme = { ...prev.theme, ...patch };
+        syncAppSettingsToCloud({
+          theme: nextTheme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+        });
+        return { ...prev, theme: nextTheme };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
 
   const updateCustomAnatomy = useCallback(
     (slot: keyof CustomAnatomyModels, dataUrl: string | undefined) => {
-      setState((prev) => ({
-        ...prev,
-        theme: {
+      setState((prev) => {
+        const nextTheme: AppThemeConfig = {
           ...prev.theme,
           customAnatomy: {
             ...prev.theme.customAnatomy,
             [slot]: dataUrl,
           },
-        },
-      }));
+        };
+        syncAppSettingsToCloud({
+          theme: nextTheme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+        });
+        return { ...prev, theme: nextTheme };
+      });
     },
-    []
+    [syncAppSettingsToCloud]
   );
 
   const resetTheme = useCallback(() => {
-    setState((prev) => ({ ...prev, theme: DEFAULT_THEME }));
-  }, []);
+    setState((prev) => {
+      syncAppSettingsToCloud({
+        theme: DEFAULT_THEME,
+        profile: prev.profile,
+        membershipPlans: prev.membershipPlans,
+        pixConfig: prev.pixConfig,
+      });
+      return { ...prev, theme: DEFAULT_THEME };
+    });
+  }, [syncAppSettingsToCloud]);
 
   const setActivePlanId = useCallback((planId: string) => {
     setState((prev) => ({ ...prev, activePlanId: planId }));
@@ -2061,16 +2217,25 @@ export function useAppStore() {
     }));
   }, []);
 
-  const updateProfile = useCallback((patch: Partial<UserProfile>) => {
-    setState((prev) => {
-      const nextProfile = { ...prev.profile, ...patch };
-      const nextSession =
-        prev.authSession?.role === 'owner' && patch.name
-          ? { ...prev.authSession, displayName: patch.name.trim() }
-          : prev.authSession;
-      return { ...prev, profile: nextProfile, authSession: nextSession };
-    });
-  }, []);
+  const updateProfile = useCallback(
+    (patch: Partial<UserProfile>) => {
+      setState((prev) => {
+        const nextProfile = { ...prev.profile, ...patch };
+        const nextSession =
+          prev.authSession?.role === 'owner' && patch.name
+            ? { ...prev.authSession, displayName: patch.name.trim() }
+            : prev.authSession;
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: nextProfile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+        });
+        return { ...prev, profile: nextProfile, authSession: nextSession };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
 
   const resetDemoData = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);

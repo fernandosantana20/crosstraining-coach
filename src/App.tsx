@@ -214,11 +214,11 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen bg-app-root text-white flex justify-center ${layoutClass} ${radiusClass}`}
+      className={`min-h-[100dvh] w-full overflow-x-clip bg-app-root text-white flex justify-center ${layoutClass} ${radiusClass}`}
     >
-      <div className="w-full max-w-md min-h-screen bg-app-root border-x border-neutral-900 flex flex-col relative shadow-2xl">
-        {/* Top App Brand Header */}
-        <header className="sticky top-0 z-30 px-4 py-3 bg-app-root/95 backdrop-blur-lg border-b border-neutral-900 space-y-2">
+      <div className="w-full max-w-md md:max-w-2xl lg:max-w-3xl min-h-[100dvh] bg-app-root sm:border-x border-neutral-900 flex flex-col relative shadow-2xl">
+        {/* Top App Brand Header (Safe-Area aware for iPhone Dynamic Island / Notch) */}
+        <header className="sticky top-0 z-30 px-3 sm:px-4 pb-3 pt-safe bg-app-root/95 backdrop-blur-lg border-b border-neutral-900 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-orange-500 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
@@ -350,7 +350,7 @@ export default function App() {
         </header>
 
         {/* Main Active Tab Content */}
-        <main className="flex-1 px-4 pt-4">
+        <main className="flex-1 px-3 sm:px-4 md:px-6 pt-4 min-w-0">
           {activeTab === 'dev' && isDevMode && (
             <DeveloperTab
               trainers={store.trainers}
@@ -590,8 +590,8 @@ export default function App() {
           )}
         </main>
 
-        {/* Bottom Navigation Bar */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-app-root/95 backdrop-blur-xl border-t border-neutral-900 px-2 pt-2 pb-safe">
+        {/* Bottom Navigation Bar (Responsive for Mobile & Tablet + iOS Safe Area) */}
+        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-3xl z-40 bg-app-root/95 backdrop-blur-xl border-t border-neutral-900 px-2 pt-2 pb-safe">
           <div
             className={`grid gap-1 ${
               navItems.length === 5 ? 'grid-cols-5' : 'grid-cols-4'

@@ -9,32 +9,74 @@
     --brand-radius: 1rem;
   }
 
-  html, body {
+  html {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
     font-family: var(--font-sans);
     background-color: var(--brand-bg);
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
+
+  #root {
+    width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
 }
 
-/* Dynamic white-label color overrides driven by Developer Studio */
+/* Dynamic white-label color overrides driven by Developer Studio (synced via Supabase) */
 .bg-orange-500 {
   background-color: var(--brand-accent) !important;
 }
+.bg-orange-500\/10 {
+  background-color: color-mix(in srgb, var(--brand-accent) 12%, transparent) !important;
+}
+.bg-orange-500\/15 {
+  background-color: color-mix(in srgb, var(--brand-accent) 16%, transparent) !important;
+}
+.bg-orange-500\/20 {
+  background-color: color-mix(in srgb, var(--brand-accent) 22%, transparent) !important;
+}
 .text-orange-500,
-.text-orange-400 {
+.text-orange-400,
+.text-orange-300 {
   color: var(--brand-accent) !important;
 }
 .border-orange-500,
 .border-orange-400 {
   border-color: var(--brand-accent) !important;
 }
+.border-orange-500\/30 {
+  border-color: color-mix(in srgb, var(--brand-accent) 35%, transparent) !important;
+}
+.border-orange-500\/40 {
+  border-color: color-mix(in srgb, var(--brand-accent) 45%, transparent) !important;
+}
+.border-orange-500\/50 {
+  border-color: color-mix(in srgb, var(--brand-accent) 55%, transparent) !important;
+}
+.accent-orange-500 {
+  accent-color: var(--brand-accent) !important;
+}
 .bg-app-root {
   background-color: var(--brand-bg) !important;
 }
-.bg-app-surface {
+.bg-app-surface,
+.bg-neutral-950 {
   background-color: var(--brand-surface) !important;
 }
+
 .layout-compact main {
   padding-left: 0.75rem;
   padding-right: 0.75rem;
@@ -100,7 +142,10 @@ input[type='number'] {
   -moz-appearance: textfield;
 }
 
-/* Safe area padding for mobile bottom nav */
+/* Safe area padding for iPhone Dynamic Island / Notch & Home Indicator */
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
