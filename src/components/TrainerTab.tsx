@@ -53,6 +53,18 @@ interface TrainerTabProps {
   onSelectSplit?: (studentId: string, splitId: string) => void;
   onAddSplit?: (studentId: string, title: string) => void;
   onDeleteSplit?: (studentId: string, splitId: string) => void;
+  onClearWorkouts?: (studentId: string) => void;
+  onRemoveExerciseFromSplit?: (studentId: string, splitId: string, exerciseId: string) => void;
+  onApplyPresetSplits?: (
+    studentId: string,
+    presetKey:
+      | 'abc-hipertrofia'
+      | 'abc-gluteos'
+      | 'ab-iniciante'
+      | 'split-a'
+      | 'split-b'
+      | 'split-c'
+  ) => void;
   onApplyPresetToStudent: (
     studentId: string,
     title: string,
@@ -81,6 +93,9 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onSelectSplit,
   onAddSplit,
   onDeleteSplit,
+  onClearWorkouts,
+  onRemoveExerciseFromSplit,
+  onApplyPresetSplits,
   onApplyPresetToStudent,
   onStartStudentWorkout,
   onInspectExercise,
@@ -89,6 +104,8 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [showNewSplit, setShowNewSplit] = useState(false);
   const [newSplitTitle, setNewSplitTitle] = useState('');
+  const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'Todos' | MuscleGroup>('Todos');
@@ -327,78 +344,167 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
           </div>
         )}
 
-        {/* Workout Splits (Treino A / B / C / D / E) */}
-        {onSelectSplit && onAddSplit && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                Divisões de Treino (A / B / C)
-              </label>
+        {/* Quick Presets (Treino A / B / C / Kit Completo) */}
+        {onApplyPresetSplits && (
+          <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-orange-400 flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                Aplicar Treino Pré-Setado (1 Clique)
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
-                onClick={() => setShowNewSplit((v) => !v)}
-                className="text-[10px] font-black text-orange-400 hover:underline"
+                onClick={() => onApplyPresetSplits(activeStudent.id, 'split-a')}
+                className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-white transition-colors"
+                title="Peito, Ombros & Tríceps"
               >
-                {showNewSplit ? 'Fechar' : '+ Nova Divisão'}
+                + Treino A
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyPresetSplits(activeStudent.id, 'split-b')}
+                className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-white transition-colors"
+                title="Costas & Bíceps"
+              >
+                + Treino B
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyPresetSplits(activeStudent.id, 'split-c')}
+                className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-white transition-colors"
+                title="Pernas, Glúteos & Panturrilha"
+              >
+                + Treino C
               </button>
             </div>
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {(activeStudent.workoutSplits?.length
-                ? activeStudent.workoutSplits
-                : [
-                    {
-                      id: 'default-a',
-                      label: 'A',
-                      title: activeStudent.customWorkoutTitle || 'Treino Principal',
-                      exercises: activeStudent.enabledExercises,
-                    },
-                  ]
-              ).map((sp) => {
-                const isActSplit =
-                  sp.id === (activeStudent.activeSplitId || activeStudent.workoutSplits?.[0]?.id || 'default-a');
-                return (
-                  <div key={sp.id} className="flex items-center shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onSelectSplit(activeStudent.id, sp.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
-                        isActSplit
-                          ? 'bg-orange-500 text-black border-orange-400'
-                          : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
-                      }`}
-                    >
-                      Treino {sp.label}{' '}
-                      <span className="opacity-70 font-bold">({sp.exercises.length})</span>
-                    </button>
-                    {onDeleteSplit &&
-                      (activeStudent.workoutSplits?.length || 0) > 1 &&
-                      isActSplit && (
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onApplyPresetSplits(activeStudent.id, 'abc-hipertrofia')}
+                className="py-1.5 px-2 rounded-xl bg-orange-500/15 hover:bg-orange-500 hover:text-black border border-orange-500/40 text-[10px] font-black text-orange-300 transition-colors"
+              >
+                Kit ABC Hipert.
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyPresetSplits(activeStudent.id, 'abc-gluteos')}
+                className="py-1.5 px-2 rounded-xl bg-orange-500/15 hover:bg-orange-500 hover:text-black border border-orange-500/40 text-[10px] font-black text-orange-300 transition-colors"
+              >
+                Kit ABC Glúteos
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyPresetSplits(activeStudent.id, 'ab-iniciante')}
+                className="py-1.5 px-2 rounded-xl bg-orange-500/15 hover:bg-orange-500 hover:text-black border border-orange-500/40 text-[10px] font-black text-orange-300 transition-colors"
+              >
+                Kit AB Iniciante
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Workout Splits (Treino A / B / C / D / E) + View All & Clear */}
+        {onSelectSplit && onAddSplit && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                Treinos do Aluno ({activeStudent.workoutSplits?.length || 0})
+              </label>
+              <div className="flex items-center gap-2">
+                {((activeStudent.workoutSplits?.length || 0) > 0 ||
+                  activeStudent.enabledExercises.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowFullWorkoutOverview((v) => !v)}
+                    className="text-[10px] font-black text-white hover:text-orange-400 flex items-center gap-1"
+                  >
+                    <Eye className="w-3 h-3 text-orange-500" />
+                    {showFullWorkoutOverview ? 'Ocultar Resumo' : 'Ver Todo o Treino'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowNewSplit((v) => !v)}
+                  className="text-[10px] font-black text-orange-400 hover:underline"
+                >
+                  {showNewSplit ? 'Fechar' : '+ Personalizado'}
+                </button>
+              </div>
+            </div>
+
+            {(activeStudent.workoutSplits?.length || 0) === 0 &&
+            activeStudent.enabledExercises.length === 0 ? (
+              <div className="p-3 rounded-xl bg-black border border-dashed border-neutral-800 text-center">
+                <p className="text-xs font-bold text-neutral-300">
+                  Treinamento zerado para {activeStudent.name}
+                </p>
+                <p className="text-[10px] text-neutral-500 mt-0.5">
+                  Clique em um modelo pré-setado acima (A, B, C ou Kit ABC) ou monte um treino personalizado abaixo.
+                </p>
+              </div>
+            ) : (
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {(activeStudent.workoutSplits?.length
+                  ? activeStudent.workoutSplits
+                  : [
+                      {
+                        id: 'default-a',
+                        label: 'A',
+                        title: activeStudent.customWorkoutTitle || 'Treino Principal',
+                        exercises: activeStudent.enabledExercises,
+                      },
+                    ]
+                ).map((sp) => {
+                  const isActSplit =
+                    sp.id ===
+                    (activeStudent.activeSplitId ||
+                      activeStudent.workoutSplits?.[0]?.id ||
+                      'default-a');
+                  return (
+                    <div key={sp.id} className="flex items-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectSplit(activeStudent.id, sp.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                          isActSplit
+                            ? 'bg-orange-500 text-black border-orange-400'
+                            : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                        }`}
+                      >
+                        Treino {sp.label}{' '}
+                        <span className="opacity-70 font-bold">({sp.exercises.length})</span>
+                      </button>
+                      {onDeleteSplit && (activeStudent.workoutSplits?.length || 0) > 0 && isActSplit && (
                         <button
                           type="button"
                           onClick={() => onDeleteSplit(activeStudent.id, sp.id)}
                           className="ml-1 p-1 rounded-lg text-neutral-500 hover:text-red-400"
-                          title={`Remover Treino ${sp.label}`}
+                          title={`Excluir Treino ${sp.label}`}
                         >
-                          <X className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
-                  </div>
-                );
-              })}
-            </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {showNewSplit && (
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={newSplitTitle}
                   onChange={(e) => setNewSplitTitle(e.target.value)}
-                  placeholder="Ex: Costas & Bíceps, Pernas..."
+                  placeholder="Nome do treino personalizado (ex: Glúteos & Pernas)..."
                   className="flex-1 px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    onAddSplit(activeStudent.id, newSplitTitle || 'Nova Divisão');
+                    onAddSplit(activeStudent.id, newSplitTitle || 'Personalizado');
                     setNewSplitTitle('');
                     setShowNewSplit(false);
                   }}
@@ -406,6 +512,110 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                 >
                   Criar
                 </button>
+              </div>
+            )}
+
+            {/* Full Workout Overview Panel (All Splits + Delete buttons) */}
+            {showFullWorkoutOverview && (
+              <div className="p-3 rounded-2xl bg-black border border-orange-500/40 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-black text-orange-400 uppercase tracking-wider">
+                    Visão Completa — {activeStudent.name}
+                  </p>
+                  {onClearWorkouts && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!confirmClearAll) {
+                          setConfirmClearAll(true);
+                          setTimeout(() => setConfirmClearAll(false), 3500);
+                        } else {
+                          onClearWorkouts(activeStudent.id);
+                          setConfirmClearAll(false);
+                          setShowFullWorkoutOverview(false);
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black flex items-center gap-1 transition-colors ${
+                        confirmClearAll
+                          ? 'bg-red-500 text-white'
+                          : 'bg-neutral-900 border border-red-500/40 text-red-400 hover:bg-red-500 hover:text-white'
+                      }`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      {confirmClearAll ? 'Confirmar: Zerar Tudo?' : 'Excluir Todo o Treino'}
+                    </button>
+                  )}
+                </div>
+
+                {(activeStudent.workoutSplits?.length
+                  ? activeStudent.workoutSplits
+                  : activeStudent.enabledExercises.length > 0
+                  ? [
+                      {
+                        id: 'default-a',
+                        label: 'A',
+                        title: activeStudent.customWorkoutTitle || 'Treino Principal',
+                        exercises: activeStudent.enabledExercises,
+                      },
+                    ]
+                  : []
+                ).map((sp) => (
+                  <div
+                    key={sp.id}
+                    className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-black text-white">
+                        Treino {sp.label} — <span className="text-orange-400">{sp.title}</span>
+                      </p>
+                      {onDeleteSplit && (activeStudent.workoutSplits?.length || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSplit(activeStudent.id, sp.id)}
+                          className="px-2 py-0.5 rounded-lg bg-black border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:text-red-400 flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Excluir
+                        </button>
+                      )}
+                    </div>
+                    {sp.exercises.length === 0 ? (
+                      <p className="text-[10px] text-neutral-500">Sem exercícios nesta divisão.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {sp.exercises.map((item) => {
+                          const ex = exerciseMap.get(item.exerciseId);
+                          if (!ex) return null;
+                          return (
+                            <div
+                              key={item.exerciseId}
+                              className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-white truncate">{ex.name}</p>
+                                <p className="text-[10px] text-neutral-400">
+                                  {item.sets}x{item.reps} • {item.targetWeightKg}kg • {item.restSeconds}s
+                                </p>
+                              </div>
+                              {onRemoveExerciseFromSplit && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onRemoveExerciseFromSplit(activeStudent.id, sp.id, item.exerciseId)
+                                  }
+                                  className="p-1 text-neutral-500 hover:text-red-400 shrink-0"
+                                  title={`Excluir ${ex.name}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

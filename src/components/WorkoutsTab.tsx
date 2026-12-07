@@ -452,7 +452,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
 
         <div>
           <h2 className="text-base font-black text-white">
-            {activeStudent.customWorkoutTitle}
+            {activeStudent.customWorkoutTitle || 'Aguardando treino do treinador'}
           </h2>
           {activeStudent.notes && (
             <p className="text-[11px] text-neutral-400 mt-0.5">{activeStudent.notes}</p>
