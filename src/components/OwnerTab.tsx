@@ -14,6 +14,7 @@ import {
   Calendar,
   Wallet,
   Eye,
+  X,
 } from 'lucide-react';
 import {
   BillingCycle,
@@ -441,7 +442,10 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                           min="1"
                           value={editingPlanPrice}
                           onChange={(e) => setEditingPlanPrice(e.target.value)}
-                          className="w-full px-2 py-1 rounded-lg bg-neutral-950 border border-orange-500 text-xs font-bold text-white focus:outline-none"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setEditingPlanId(null);
+                          }}
+                          className="w-full min-w-0 px-2 py-1 rounded-lg bg-neutral-950 border border-orange-500 text-xs font-bold text-white focus:outline-none"
                         />
                         <button
                           type="button"
@@ -452,10 +456,20 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                             }
                             setEditingPlanId(null);
                           }}
-                          className="p-1.5 rounded-lg bg-orange-500 text-black"
+                          className="p-1.5 rounded-lg bg-orange-500 text-black shrink-0"
                           title="Salvar valor"
+                          aria-label="Salvar valor"
                         >
                           <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingPlanId(null)}
+                          className="p-1.5 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white shrink-0"
+                          title="Cancelar edição"
+                          aria-label="Cancelar edição"
+                        >
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
@@ -711,7 +725,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 setCpf(formatCPF(e.target.value));
                 setCpfError(null);
               }}
-              placeholder="CPF * (000.000.000-00)"
+              placeholder="CPF *"
               maxLength={14}
               className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
             />
@@ -971,109 +985,57 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           return (
             <div
               key={st.id}
-              className={`p-3 rounded-2xl bg-neutral-950 border flex items-center justify-between gap-2.5 ${
+              className={`p-3 rounded-2xl bg-neutral-950 border space-y-2.5 ${
                 isAct ? 'border-orange-500' : 'border-neutral-800'
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditorConfig({
-                      title: `Foto — ${st.name}`,
-                      initialUrl: st.avatarUrl,
-                      shape: 'circle',
-                      onDone: (url) => {
-                        onUpdateStudentAvatar(st.id, url);
-                        setEditorConfig(null);
-                      },
-                    })
-                  }
-                  className="w-11 h-11 rounded-full bg-black border border-neutral-700 hover:border-orange-500 overflow-hidden flex items-center justify-center shrink-0"
-                  title="Editar foto"
-                >
-                  {st.avatarUrl ? (
-                    <img src={st.avatarUrl} alt={st.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-sm font-black text-orange-500">
-                      {st.name.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                </button>
-                <div className="min-w-0">
-                  <p className="text-xs font-black text-white truncate">{st.name}</p>
-                  <p className="text-[10px] text-neutral-400 truncate">
-                    Login: <span className="font-mono text-orange-400">{st.username}</span> •{' '}
-                    {st.goal}
-                    {st.membership && (
-                      <>
-                        {' '}
-                        •{' '}
-                        <span className="text-white font-bold">
-                          {getPlanById(membershipPlans, st.membership.planId).name}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                  <select
-                    value={st.trainerId}
-                    onChange={(e) => onAssignStudentTrainer(st.id, e.target.value)}
-                    className="mt-1 px-2 py-0.5 rounded-lg bg-black border border-neutral-800 text-[10px] text-neutral-300"
-                  >
-                    {trainers.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        Prof: {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {onPreviewStudent && (
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <button
                     type="button"
-                    onClick={() => onPreviewStudent(st.id)}
-                    className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white hover:border-orange-500 hover:text-orange-400"
-                    title="Ver tela exata deste aluno"
+                    onClick={() =>
+                      setEditorConfig({
+                        title: `Foto — ${st.name}`,
+                        initialUrl: st.avatarUrl,
+                        shape: 'circle',
+                        onDone: (url) => {
+                          onUpdateStudentAvatar(st.id, url);
+                          setEditorConfig(null);
+                        },
+                      })
+                    }
+                    className="w-11 h-11 rounded-full bg-black border border-neutral-700 hover:border-orange-500 overflow-hidden flex items-center justify-center shrink-0"
+                    title="Editar foto"
                   >
-                    <Eye className="w-3.5 h-3.5" />
+                    {st.avatarUrl ? (
+                      <img src={st.avatarUrl} alt={st.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-sm font-black text-orange-500">
+                        {st.name.charAt(0).toUpperCase()}
+                      </span>
+                    )}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setMembershipModalStudentId(st.id)}
-                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-orange-400 hover:bg-orange-500 hover:text-black"
-                  title="Plano, matrícula e cobranças"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingStudent(st)}
-                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-orange-400"
-                  title="Editar dados do aluno"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setResetTarget({
-                      kind: 'student',
-                      id: st.id,
-                      name: st.name,
-                      username: st.username,
-                    })
-                  }
-                  className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-orange-400"
-                  title="Redefinir senha do aluno"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-black text-white truncate">{st.name}</p>
+                    <p className="text-[10px] text-neutral-400 truncate">
+                      Login: <span className="font-mono text-orange-400">{st.username}</span> •{' '}
+                      {st.goal}
+                      {st.membership && (
+                        <>
+                          {' '}
+                          •{' '}
+                          <span className="text-white font-bold">
+                            {getPlanById(membershipPlans, st.membership.planId).name}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => onSelectStudent(st.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 ${
                     isAct
                       ? 'bg-orange-500 text-black'
                       : 'bg-neutral-900 text-white border border-neutral-800'
@@ -1081,15 +1043,78 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                 >
                   {isAct ? 'Ativo' : 'Selecionar'}
                 </button>
-                {students.length > 1 && (
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-900">
+                <select
+                  value={st.trainerId}
+                  onChange={(e) => onAssignStudentTrainer(st.id, e.target.value)}
+                  className="min-w-0 flex-1 max-w-[165px] px-2 py-1 rounded-lg bg-black border border-neutral-800 text-[10px] text-neutral-300 truncate"
+                >
+                  {trainers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      Prof: {t.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1 shrink-0">
+                  {onPreviewStudent && (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewStudent(st.id)}
+                      className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white hover:border-orange-500 hover:text-orange-400"
+                      title="Ver tela exata deste aluno"
+                      aria-label={`Ver tela de ${st.name}`}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => onDeleteStudent(st.id)}
-                    className="p-1.5 text-neutral-500 hover:text-orange-500"
+                    onClick={() => setMembershipModalStudentId(st.id)}
+                    className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-orange-400 hover:bg-orange-500 hover:text-black"
+                    title="Plano, matrícula e cobranças"
+                    aria-label={`Cobranças de ${st.name}`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <CreditCard className="w-3.5 h-3.5" />
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingStudent(st)}
+                    className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-orange-400"
+                    title="Editar dados do aluno"
+                    aria-label={`Editar ${st.name}`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setResetTarget({
+                        kind: 'student',
+                        id: st.id,
+                        name: st.name,
+                        username: st.username,
+                      })
+                    }
+                    className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-orange-400"
+                    title="Redefinir senha do aluno"
+                    aria-label={`Redefinir senha de ${st.name}`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                  </button>
+                  {students.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteStudent(st.id)}
+                      className="p-1.5 text-neutral-500 hover:text-orange-500"
+                      title="Excluir aluno"
+                      aria-label={`Excluir ${st.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           );

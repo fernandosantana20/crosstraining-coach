@@ -232,6 +232,7 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Fechar"
             className="p-2 rounded-xl bg-neutral-900 text-neutral-400 hover:text-white shrink-0"
           >
             <X className="w-4 h-4" />
@@ -258,7 +259,7 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
                 : 'bg-neutral-900 text-neutral-400 hover:text-white'
             }`}
           >
-            {membership ? 'Trocar / Configurar Plano' : 'Escolher Plano'}
+            {membership ? 'Trocar Plano' : 'Escolher Plano'}
           </button>
         </div>
 

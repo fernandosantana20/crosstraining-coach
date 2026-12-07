@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { X, Copy, Check, MessageCircle, Smartphone, QrCode } from 'lucide-react';
 import { Student } from '../types';
 import { buildStudentShareUrl, buildWhatsAppShareLink } from '../utils/shareWorkout';
+import { isPasswordHashed } from '../utils/security';
 
 interface ShareStudentModalProps {
   student: Student;
@@ -21,10 +22,15 @@ export const ShareStudentModal: React.FC<ShareStudentModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const shareUrl = buildStudentShareUrl(student, gymName, trainerName);
+  const passwordDisplay = isPasswordHashed(student.password)
+    ? 'Definida pelo aluno'
+    : student.password;
   const waLink = buildWhatsAppShareLink(
     student.name,
     student.username,
-    student.password,
+    isPasswordHashed(student.password)
+      ? '(use sua senha pessoal ou peça ao gestor para redefinir)'
+      : student.password,
     shareUrl
   );
 
@@ -101,7 +107,9 @@ export const ShareStudentModal: React.FC<ShareStudentModalProps> = ({
             </div>
             <div>
               <p className="text-[10px] text-neutral-500 font-bold uppercase">Senha</p>
-              <p className="text-xs font-mono font-black text-orange-400">{student.password}</p>
+              <p className="text-xs font-mono font-black text-orange-400 truncate">
+                {passwordDisplay}
+              </p>
             </div>
           </div>
 
