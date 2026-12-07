@@ -785,8 +785,8 @@ const RAW_MEDIA_SEEDS: ReadonlyArray<RawMediaSeed> = [
 
 export const EXERCISE_MEDIA_LIBRARY: ReadonlyArray<ExerciseMediaEntry> = RAW_MEDIA_SEEDS.map((item) => ({
   ...item,
-  gifUrl: `/exercises/gif/${item.slug}.gif`,
-  imgUrl: `/exercises/img/${item.slug}.jpg`,
+  gifUrl: `/exercises/gif/${item.slug}.gif${item.slug === 'coice-gluteo-polia' ? '?v=2' : ''}`,
+  imgUrl: `/exercises/img/${item.slug}.jpg${item.slug === 'coice-gluteo-polia' ? '?v=2' : ''}`,
 }))
 
 function normalizeText(value: string): string {
