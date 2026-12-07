@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Dumbbell, Lock, User, Eye, EyeOff, ArrowRight, Cloud } from 'lucide-react';
 import { AppThemeConfig } from '../types';
 import { CloudStatus } from '../store/useAppStore';
+import { InstallPwaButton } from './InstallPwaButton';
 
 interface LoginScreenProps {
   theme: AppThemeConfig;
@@ -32,7 +33,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-app-root text-white flex items-center justify-center p-4">
+    <div className="min-h-screen bg-app-root text-white flex items-center justify-center p-4 relative">
+      <div className="fixed top-4 right-4 z-30">
+        <InstallPwaButton appName={theme.appName} />
+      </div>
       <div className="w-full max-w-sm space-y-6">
         {/* Brand Hero */}
         <div className="text-center space-y-3">

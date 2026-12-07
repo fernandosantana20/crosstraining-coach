@@ -29,6 +29,7 @@ import { ExerciseDetailModal } from './components/ExerciseDetailModal';
 import { ActiveWorkout } from './components/ActiveWorkout';
 import { CreateExerciseModal } from './components/CreateExerciseModal';
 import { ShareStudentModal } from './components/ShareStudentModal';
+import { InstallPwaButton } from './components/InstallPwaButton';
 
 export default function App() {
   const store = useAppStore();
@@ -247,7 +248,8 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase bg-orange-500/15 text-orange-400 border border-orange-500/40">
+              <InstallPwaButton appName={store.theme.appName} />
+              <span className="px-2 py-1 rounded-xl text-[10px] font-black uppercase bg-orange-500/15 text-orange-400 border border-orange-500/40">
                 {roleLabel}
               </span>
               <button

@@ -26,6 +26,7 @@ import {
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
+import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface DeveloperTabProps {
   trainers: TrainerAccount[];
@@ -125,6 +126,10 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('123456');
+  const [cpf, setCpf] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [address, setAddress] = useState('');
+  const [cpfError, setCpfError] = useState<string | null>(null);
   const [assignedTrainerId, setAssignedTrainerId] = useState(trainers[0]?.id || 'trainer-1');
   const [specialty, setSpecialty] = useState('Personal Trainer');
   const [cref, setCref] = useState('');
@@ -156,6 +161,11 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (!isCompleteCPF(cpf)) {
+      setCpfError('CPF obrigatório (informe os 11 dígitos).');
+      return;
+    }
+    setCpfError(null);
     const autoUser =
       username.trim().toLowerCase() ||
       name
@@ -171,6 +181,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
         name: name.trim(),
         username: finalUser,
         password: password.trim() || '123456',
+        cpf: formatCPF(cpf),
+        birthDate: birthDate || undefined,
+        address: address.trim() || undefined,
         specialty: specialty.trim() || 'Personal Trainer',
         cref: cref.trim() || undefined,
         avatarUrl: pendingAvatar,
@@ -180,6 +193,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
         name: name.trim(),
         username: finalUser,
         password: password.trim() || '1234',
+        cpf: formatCPF(cpf),
+        birthDate: birthDate || undefined,
+        address: address.trim() || undefined,
         trainerId: assignedTrainerId || trainers[0]?.id || 'trainer-1',
         gender,
         goal,
@@ -192,6 +208,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
     setName('');
     setUsername('');
     setPassword(userType === 'trainer' ? '123456' : '1234');
+    setCpf('');
+    setBirthDate('');
+    setAddress('');
     setNotes('');
     setCref('');
     setPendingAvatar(undefined);
@@ -363,6 +382,39 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                 </p>
               </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={cpf}
+                  onChange={(e) => {
+                    setCpf(formatCPF(e.target.value));
+                    setCpfError(null);
+                  }}
+                  placeholder="CPF * (000.000.000-00)"
+                  maxLength={14}
+                  className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
+                />
+                {cpfError && <p className="text-[10px] text-orange-400 mt-0.5">{cpfError}</p>}
+              </div>
+              <input
+                type="date"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                title="Data de Nascimento"
+                className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Endereço (Rua, nº, Bairro, Cidade)"
+              className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+            />
 
             <div className="grid grid-cols-2 gap-2.5">
               <input

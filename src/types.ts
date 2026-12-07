@@ -156,6 +156,9 @@ export interface TrainerAccount {
   mustChangePassword?: boolean;
   specialty: string;
   cref?: string;
+  cpf?: string;
+  birthDate?: string;
+  address?: string;
   avatarUrl?: string;
 }
 
@@ -290,6 +293,9 @@ export interface Student {
   mustChangePassword?: boolean;
   trainerId: string;
   gender: AnatomyGender;
+  cpf?: string;
+  birthDate?: string;
+  address?: string;
   avatarUrl?: string;
   goal: 'Hipertrofia' | 'Força' | 'Emagrecimento' | 'Condicionamento' | 'Definição';
   level: 'Iniciante' | 'Intermediário' | 'Avançado';

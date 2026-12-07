@@ -24,6 +24,7 @@ import {
 } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
 import { EditStudentModal } from './EditUserModal';
+import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface TrainerTabProps {
   students: Student[];
@@ -114,6 +115,10 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [newName, setNewName] = useState('');
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('123456');
+  const [newCpf, setNewCpf] = useState('');
+  const [newBirthDate, setNewBirthDate] = useState('');
+  const [newAddress, setNewAddress] = useState('');
+  const [newCpfError, setNewCpfError] = useState<string | null>(null);
   const [newGender, setNewGender] = useState<Student['gender']>('male');
   const [newGoal, setNewGoal] = useState<Student['goal']>('Hipertrofia');
   const [newLevel, setNewLevel] = useState<Student['level']>('Iniciante');
@@ -145,6 +150,11 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const handleCreateStudent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    if (!isCompleteCPF(newCpf)) {
+      setNewCpfError('CPF obrigatório (informe os 11 dígitos).');
+      return;
+    }
+    setNewCpfError(null);
     const autoUser =
       newUsername.trim().toLowerCase() ||
       newName
@@ -158,6 +168,9 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
       name: newName.trim(),
       username: autoUser || `aluno${Date.now().toString().slice(-4)}`,
       password: newPassword.trim() || '123456',
+      cpf: formatCPF(newCpf),
+      birthDate: newBirthDate || undefined,
+      address: newAddress.trim() || undefined,
       trainerId: currentTrainerId,
       gender: newGender,
       goal: newGoal,
@@ -168,6 +181,9 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
     setNewName('');
     setNewUsername('');
     setNewPassword('123456');
+    setNewCpf('');
+    setNewBirthDate('');
+    setNewAddress('');
     setNewNotes('');
     setShowNewStudent(false);
   };
@@ -916,6 +932,50 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Ex: João Pedro"
                   className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-neutral-300">
+                    CPF <span className="text-orange-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={newCpf}
+                    onChange={(e) => {
+                      setNewCpf(formatCPF(e.target.value));
+                      setNewCpfError(null);
+                    }}
+                    placeholder="000.000.000-00"
+                    maxLength={14}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
+                  />
+                  {newCpfError && (
+                    <p className="text-[10px] text-orange-400 mt-0.5">{newCpfError}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-300">Data de Nascimento</label>
+                  <input
+                    type="date"
+                    value={newBirthDate}
+                    onChange={(e) => setNewBirthDate(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-neutral-300">Endereço</label>
+                <input
+                  type="text"
+                  value={newAddress}
+                  onChange={(e) => setNewAddress(e.target.value)}
+                  placeholder="Rua, nº, Bairro, Cidade"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
                 />
               </div>
 

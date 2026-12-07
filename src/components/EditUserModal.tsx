@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pencil, X, Check } from 'lucide-react';
 import { Student, TrainerAccount } from '../types';
+import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface EditStudentModalProps {
   student: Student;
@@ -10,7 +11,17 @@ interface EditStudentModalProps {
     patch: Partial<
       Pick<
         Student,
-        'name' | 'username' | 'trainerId' | 'gender' | 'goal' | 'level' | 'bodyWeightKg' | 'notes'
+        | 'name'
+        | 'username'
+        | 'trainerId'
+        | 'gender'
+        | 'goal'
+        | 'level'
+        | 'bodyWeightKg'
+        | 'notes'
+        | 'cpf'
+        | 'birthDate'
+        | 'address'
       >
     >
   ) => void;
@@ -26,6 +37,10 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
 }) => {
   const [name, setName] = useState(student.name);
   const [username, setUsername] = useState(student.username);
+  const [cpf, setCpf] = useState(formatCPF(student.cpf || ''));
+  const [birthDate, setBirthDate] = useState(student.birthDate || '');
+  const [address, setAddress] = useState(student.address || '');
+  const [cpfError, setCpfError] = useState<string | null>(null);
   const [trainerId, setTrainerId] = useState(student.trainerId);
   const [gender, setGender] = useState<Student['gender']>(student.gender);
   const [goal, setGoal] = useState<Student['goal']>(student.goal);
@@ -36,9 +51,17 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (!isCompleteCPF(cpf)) {
+      setCpfError('Informe um CPF válido (11 dígitos).');
+      return;
+    }
+    setCpfError(null);
     onSave({
       name: name.trim(),
       username: username.trim().toLowerCase() || student.username,
+      cpf: formatCPF(cpf),
+      birthDate: birthDate || undefined,
+      address: address.trim() || undefined,
       trainerId: canReassignTrainer ? trainerId : student.trainerId,
       gender,
       goal,
@@ -77,6 +100,48 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="text-xs font-bold text-neutral-300">
+                CPF <span className="text-orange-500">*</span>
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                value={cpf}
+                onChange={(e) => {
+                  setCpf(formatCPF(e.target.value));
+                  setCpfError(null);
+                }}
+                placeholder="000.000.000-00"
+                maxLength={14}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
+              />
+              {cpfError && <p className="text-[10px] text-orange-400 mt-0.5">{cpfError}</p>}
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-300">Data de Nascimento</label>
+              <input
+                type="date"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-neutral-300">Endereço</label>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Rua, nº, Bairro, Cidade"
+              className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
             />
           </div>
 
@@ -195,7 +260,11 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
 
 interface EditTrainerModalProps {
   trainer: TrainerAccount;
-  onSave: (patch: Partial<Pick<TrainerAccount, 'name' | 'username' | 'specialty' | 'cref'>>) => void;
+  onSave: (
+    patch: Partial<
+      Pick<TrainerAccount, 'name' | 'username' | 'specialty' | 'cref' | 'cpf' | 'birthDate' | 'address'>
+    >
+  ) => void;
   onClose: () => void;
 }
 
@@ -206,15 +275,27 @@ export const EditTrainerModal: React.FC<EditTrainerModalProps> = ({
 }) => {
   const [name, setName] = useState(trainer.name);
   const [username, setUsername] = useState(trainer.username);
+  const [cpf, setCpf] = useState(formatCPF(trainer.cpf || ''));
+  const [birthDate, setBirthDate] = useState(trainer.birthDate || '');
+  const [address, setAddress] = useState(trainer.address || '');
+  const [cpfError, setCpfError] = useState<string | null>(null);
   const [specialty, setSpecialty] = useState(trainer.specialty);
   const [cref, setCref] = useState(trainer.cref || '');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (!isCompleteCPF(cpf)) {
+      setCpfError('Informe um CPF válido (11 dígitos).');
+      return;
+    }
+    setCpfError(null);
     onSave({
       name: name.trim(),
       username: username.trim().toLowerCase() || trainer.username,
+      cpf: formatCPF(cpf),
+      birthDate: birthDate || undefined,
+      address: address.trim() || undefined,
       specialty: specialty.trim() || 'Personal Trainer',
       cref: cref.trim() || undefined,
     });
@@ -249,6 +330,48 @@ export const EditTrainerModal: React.FC<EditTrainerModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="text-xs font-bold text-neutral-300">
+                CPF <span className="text-orange-500">*</span>
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                value={cpf}
+                onChange={(e) => {
+                  setCpf(formatCPF(e.target.value));
+                  setCpfError(null);
+                }}
+                placeholder="000.000.000-00"
+                maxLength={14}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
+              />
+              {cpfError && <p className="text-[10px] text-orange-400 mt-0.5">{cpfError}</p>}
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-300">Data de Nascimento</label>
+              <input
+                type="date"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-neutral-300">Endereço</label>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Rua, nº, Bairro, Cidade"
+              className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
             />
           </div>
 
