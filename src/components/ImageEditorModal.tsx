@@ -22,6 +22,91 @@ interface ImageEditorModalProps {
 
 type EditorSection = 'transform' | 'color';
 
+const clampByte = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+
+/**
+ * Cross-browser pixel-level color filter engine (Brightness, Contrast, Saturation, Hue-Rotate).
+ * Works reliably on Safari / iOS WebKit where CanvasRenderingContext2D.filter is unsupported.
+ */
+function applyPixelFilters(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  opts: { brightness: number; contrast: number; saturate: number; hue: number }
+): boolean {
+  const { brightness, contrast, saturate, hue } = opts;
+  if (brightness === 100 && contrast === 100 && saturate === 100 && hue === 0) {
+    return true;
+  }
+  try {
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    const bFactor = brightness / 100;
+    const cFactor = contrast / 100;
+    const sFactor = saturate / 100;
+
+    // W3C hue-rotate 3x3 matrix coefficients
+    const rad = (hue * Math.PI) / 180;
+    const cosA = Math.cos(rad);
+    const sinA = Math.sin(rad);
+    const m00 = 0.213 + cosA * 0.787 - sinA * 0.213;
+    const m01 = 0.715 - cosA * 0.715 - sinA * 0.715;
+    const m02 = 0.072 - cosA * 0.072 + sinA * 0.928;
+    const m10 = 0.213 - cosA * 0.213 + sinA * 0.143;
+    const m11 = 0.715 + cosA * 0.285 + sinA * 0.14;
+    const m12 = 0.072 - cosA * 0.072 - sinA * 0.283;
+    const m20 = 0.213 - cosA * 0.213 - sinA * 0.787;
+    const m21 = 0.715 - cosA * 0.715 + sinA * 0.715;
+    const m22 = 0.072 + cosA * 0.928 + sinA * 0.072;
+
+    const applyHue = hue !== 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) continue;
+
+      let r = data[i];
+      let g = data[i + 1];
+      let b = data[i + 2];
+
+      // 1. Brightness
+      r *= bFactor;
+      g *= bFactor;
+      b *= bFactor;
+
+      // 2. Contrast
+      r = (r - 128) * cFactor + 128;
+      g = (g - 128) * cFactor + 128;
+      b = (b - 128) * cFactor + 128;
+
+      // 3. Saturation (Rec.709 luminance)
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      r = lum + (r - lum) * sFactor;
+      g = lum + (g - lum) * sFactor;
+      b = lum + (b - lum) * sFactor;
+
+      // 4. Hue rotation
+      if (applyHue) {
+        const nr = r * m00 + g * m01 + b * m02;
+        const ng = r * m10 + g * m11 + b * m12;
+        const nb = r * m20 + g * m21 + b * m22;
+        r = nr;
+        g = ng;
+        b = nb;
+      }
+
+      data[i] = clampByte(r);
+      data[i + 1] = clampByte(g);
+      data[i + 2] = clampByte(b);
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   title,
   initialImageUrl,
@@ -71,24 +156,24 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     img.src = imageSrc;
   }, [imageSrc]);
 
-  // Render live canvas preview
+  // Render live canvas preview with universal pixel-level color engine
+  const [cssFilterFallback, setCssFilterFallback] = useState(false);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
     ctx.clearRect(0, 0, canvasW, canvasH);
 
-    // Checkerboard dark background for transparency preview
+    // Dark background for preview
     ctx.fillStyle = '#0A0A0A';
     ctx.fillRect(0, 0, canvasW, canvasH);
 
     if (!loadedImg) return;
 
     ctx.save();
-    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) hue-rotate(${hue}deg)`;
-
     ctx.translate(canvasW / 2 + offsetX, canvasH / 2 + offsetY);
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.scale(flipH ? -zoom : zoom, zoom);
@@ -103,6 +188,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
     ctx.drawImage(loadedImg, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
+
+    const ok = applyPixelFilters(ctx, canvasW, canvasH, {
+      brightness,
+      contrast,
+      saturate,
+      hue,
+    });
+    setCssFilterFallback(!ok);
   }, [
     loadedImg,
     zoom,
@@ -247,6 +340,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
+              style={
+                cssFilterFallback
+                  ? {
+                      filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) hue-rotate(${hue}deg)`,
+                    }
+                  : undefined
+              }
               className="block touch-none cursor-grab active:cursor-grabbing"
             />
             {!loadedImg && (
