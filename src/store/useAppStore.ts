@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   AppThemeConfig,
   AuthSession,
@@ -581,6 +581,12 @@ export function useAppStore() {
     isCloudEnabled ? 'connecting' : 'local'
   );
 
+  // Debounce & echo-suppression refs so rapid edits (typing titles / toggling multiple exercises)
+  // never get overwritten by stale Supabase Realtime echoes from earlier upserts.
+  const pendingStudentTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingTrainerTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const lastLocalWriteRef = useRef<Record<string, number>>({});
+
   // Persist locally on every change
   useEffect(() => {
     try {
@@ -604,18 +610,40 @@ export function useAppStore() {
 
   const syncStudentToCloud = useCallback((student: Student) => {
     if (!supabase) return;
-    supabase.from('students').upsert(studentToRow(student)).then(({ error }) => {
-      if (error) setCloudStatus('error');
-      else setCloudStatus('synced');
-    });
+    const sb = supabase;
+    lastLocalWriteRef.current[student.id] = Date.now();
+    if (pendingStudentTimersRef.current[student.id]) {
+      clearTimeout(pendingStudentTimersRef.current[student.id]);
+    }
+    pendingStudentTimersRef.current[student.id] = setTimeout(() => {
+      delete pendingStudentTimersRef.current[student.id];
+      lastLocalWriteRef.current[student.id] = Date.now();
+      sb.from('students')
+        .upsert(studentToRow(student))
+        .then(({ error }) => {
+          if (error) setCloudStatus('error');
+          else setCloudStatus('synced');
+        });
+    }, 350);
   }, []);
 
   const syncTrainerToCloud = useCallback((trainer: TrainerAccount) => {
     if (!supabase) return;
-    supabase.from('trainers').upsert(trainerToRow(trainer)).then(({ error }) => {
-      if (error) setCloudStatus('error');
-      else setCloudStatus('synced');
-    });
+    const sb = supabase;
+    lastLocalWriteRef.current[trainer.id] = Date.now();
+    if (pendingTrainerTimersRef.current[trainer.id]) {
+      clearTimeout(pendingTrainerTimersRef.current[trainer.id]);
+    }
+    pendingTrainerTimersRef.current[trainer.id] = setTimeout(() => {
+      delete pendingTrainerTimersRef.current[trainer.id];
+      lastLocalWriteRef.current[trainer.id] = Date.now();
+      sb.from('trainers')
+        .upsert(trainerToRow(trainer))
+        .then(({ error }) => {
+          if (error) setCloudStatus('error');
+          else setCloudStatus('synced');
+        });
+    }, 350);
   }, []);
 
   // Supabase Initial Load + Realtime Sync (Students, Trainers, Sessions, Media)
@@ -728,6 +756,10 @@ export function useAppStore() {
             });
           } else if (payload.new) {
             const updated = rowToStudent(payload.new as Record<string, unknown>);
+            // Ignore stale Realtime echo from our own recent local edits (2.5s guard window)
+            if (Date.now() - (lastLocalWriteRef.current[updated.id] || 0) < 2500) {
+              return;
+            }
             setState((prev) => {
               const exists = prev.students.some((s) => s.id === updated.id);
               return {
@@ -746,6 +778,9 @@ export function useAppStore() {
         (payload) => {
           if (payload.new) {
             const updated = rowToTrainer(payload.new as Record<string, unknown>);
+            if (Date.now() - (lastLocalWriteRef.current[updated.id] || 0) < 2500) {
+              return;
+            }
             setState((prev) => {
               const exists = prev.trainers.some((t) => t.id === updated.id);
               return {
