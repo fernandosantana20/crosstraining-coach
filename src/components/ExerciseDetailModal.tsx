@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Star,
@@ -24,6 +24,7 @@ import {
   getExerciseInjuryCautions,
   getFreeExerciseVideoUrl,
   getYoutubeEmbedUrl,
+  getYoutubeWatchUrl,
   INJURY_AREA_LABELS,
 } from '../data/expandedExercises';
 import { uploadExerciseMediaToCloud } from '../lib/supabase';
@@ -87,9 +88,25 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   );
   const [youtubeInput, setYoutubeInput] = useState(exercise.youtubeUrl || '');
   const [youtubeSavedMsg, setYoutubeSavedMsg] = useState<string | null>(null);
+  useEffect(() => {
+    setYoutubeInput(exercise.youtubeUrl || '');
+  }, [exercise.id, exercise.youtubeUrl]);
   const embedUrl = getYoutubeEmbedUrl(exercise.youtubeUrl);
+  const watchUrl = getYoutubeWatchUrl(exercise.youtubeUrl);
   const canSeeYoutubeEmbed = isTrainerMode || allowYoutubeEmbedForStudent;
   const canSeeYoutubeSearch = isTrainerMode || allowYoutubeSearchForStudent;
+
+  const handleSaveYoutubeUrl = () => {
+    if (!onUpdateYoutubeUrl) return;
+    const trimmed = youtubeInput.trim();
+    if (trimmed && !getYoutubeEmbedUrl(trimmed)) {
+      setYoutubeSavedMsg('Link inválido. Cole uma URL do YouTube (ex: youtube.com/watch?v=... ou youtu.be/...).');
+      return;
+    }
+    onUpdateYoutubeUrl(trimmed || undefined);
+    setYoutubeSavedMsg(trimmed ? 'Vídeo salvo! Player embutido ativado acima.' : 'Vídeo removido.');
+    setTimeout(() => setYoutubeSavedMsg(null), 3000);
+  };
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(goalKg || exercise.defaultWeightKg + 15));
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -294,31 +311,46 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               {/* Embedded YouTube Player (visible to Trainer/Owner/Dev, or to Student only when enabled by Owner) */}
               {embedUrl && canSeeYoutubeEmbed && (
                 <div className="rounded-2xl overflow-hidden border border-red-500/30 bg-black">
-                  <div className="px-3 py-1.5 bg-neutral-950 border-b border-neutral-800 flex items-center justify-between">
+                  <div className="px-3 py-1.5 bg-neutral-950 border-b border-neutral-800 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[10px] font-black uppercase tracking-wider text-red-400 flex items-center gap-1.5">
                       <Play className="w-3 h-3 fill-current" />
                       Vídeo Demonstrativo (YouTube Embutido)
                     </span>
-                    {isTrainerMode && (
-                      <span
-                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
-                          allowYoutubeEmbedForStudent
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-neutral-800 text-neutral-400'
-                        }`}
-                      >
-                        {allowYoutubeEmbedForStudent
-                          ? 'Visível p/ aluno'
-                          : 'Oculto p/ aluno (habilitar no Gestor)'}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {isTrainerMode && (
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                            allowYoutubeEmbedForStudent
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-neutral-800 text-neutral-400'
+                          }`}
+                        >
+                          {allowYoutubeEmbedForStudent
+                            ? 'Visível p/ aluno'
+                            : 'Oculto p/ aluno (habilitar no Gestor)'}
+                        </span>
+                      )}
+                      {watchUrl && (
+                        <a
+                          href={watchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 hover:bg-red-500/25 flex items-center gap-1"
+                        >
+                          Abrir
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                    </div>
                   </div>
                   <div className="aspect-video w-full bg-black">
                     <iframe
+                      key={embedUrl}
                       src={embedUrl}
                       title={`Vídeo ${exercise.name}`}
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      className="w-full h-full border-0"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                       allowFullScreen
                     />
                   </div>
@@ -368,24 +400,21 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   </div>
                   <div className="flex gap-1.5">
                     <input
-                      type="url"
+                      type="text"
                       value={youtubeInput}
                       onChange={(e) => setYoutubeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSaveYoutubeUrl();
+                        }
+                      }}
                       placeholder="Cole o link do YouTube (ex: https://youtu.be/...)"
                       className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-orange-500"
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        const trimmed = youtubeInput.trim();
-                        if (trimmed && !getYoutubeEmbedUrl(trimmed)) {
-                          setYoutubeSavedMsg('Link do YouTube inválido.');
-                          return;
-                        }
-                        onUpdateYoutubeUrl(trimmed || undefined);
-                        setYoutubeSavedMsg(trimmed ? 'Vídeo salvo!' : 'Vídeo removido.');
-                        setTimeout(() => setYoutubeSavedMsg(null), 2500);
-                      }}
+                      onClick={handleSaveYoutubeUrl}
                       className="px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black shrink-0"
                     >
                       Salvar

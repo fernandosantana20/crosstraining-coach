@@ -1950,7 +1950,7 @@ export function extractYoutubeVideoId(url?: string): string | null {
   // Raw 11-char ID
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
   const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/|youtube\.com\/live\/|youtube\.com\/v\/)([a-zA-Z0-9_-]{11})/,
     /[?&]v=([a-zA-Z0-9_-]{11})/,
   ];
   for (const re of patterns) {
@@ -1960,9 +1960,16 @@ export function extractYoutubeVideoId(url?: string): string | null {
   return null;
 }
 
-/** Converts a YouTube URL into a privacy-enhanced embed URL for in-app playback. */
+/** Converts a YouTube URL into an embed URL for in-app playback (compatible with iOS/Android/Desktop). */
 export function getYoutubeEmbedUrl(url?: string): string | null {
   const id = extractYoutubeVideoId(url);
   if (!id) return null;
-  return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`;
+  return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;
+}
+
+/** Converts a YouTube URL into a canonical watch URL as fallback if the creator disabled embedding. */
+export function getYoutubeWatchUrl(url?: string): string | null {
+  const id = extractYoutubeVideoId(url);
+  if (!id) return null;
+  return `https://www.youtube.com/watch?v=${id}`;
 }
