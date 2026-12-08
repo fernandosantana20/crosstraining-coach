@@ -23,6 +23,7 @@ import {
   MembershipPlan,
   MuscleGroup,
   Student,
+  WeekdayKey,
   WorkoutDay,
   WorkoutPlan,
   WorkoutSession,
@@ -501,6 +502,110 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
           </span>
         </button>
       )}
+
+      {/* Repeating Weekly Cycle programmed by Trainer */}
+      {(() => {
+        const schedule = activeStudent.weeklySchedule;
+        const splits = activeStudent.workoutSplits || [];
+        if (!schedule || splits.length === 0) return null;
+        const hasAnyDay = Object.values(schedule).some((v) => v && v !== 'rest');
+        if (!hasAnyDay) return null;
+
+        const daysList: { key: WeekdayKey; short: string; full: string }[] = [
+          { key: 'mon', short: 'Seg', full: 'Segunda' },
+          { key: 'tue', short: 'Ter', full: 'Terça' },
+          { key: 'wed', short: 'Qua', full: 'Quarta' },
+          { key: 'thu', short: 'Qui', full: 'Quinta' },
+          { key: 'fri', short: 'Sex', full: 'Sexta' },
+          { key: 'sat', short: 'Sáb', full: 'Sábado' },
+          { key: 'sun', short: 'Dom', full: 'Domingo' },
+        ];
+        const jsDay = new Date().getDay(); // 0=Sun..6=Sat
+        const todayKey: WeekdayKey =
+          jsDay === 0 ? 'sun' : daysList[jsDay - 1].key;
+        const todayMeta = daysList.find((d) => d.key === todayKey)!;
+        const todayAssigned = schedule[todayKey] || 'rest';
+        const todaySplit =
+          todayAssigned !== 'rest'
+            ? splits.find((sp) => sp.id === todayAssigned) || null
+            : null;
+
+        const launchSplit = (sp: (typeof splits)[number]) => {
+          const muscles = Array.from(
+            new Set(
+              sp.exercises
+                .map((t) => exerciseMap.get(t.exerciseId)?.primaryMuscle)
+                .filter((m): m is MuscleGroup => Boolean(m))
+            )
+          );
+          onStartWorkout('Ciclo Semanal', {
+            id: `cycle-${sp.id}`,
+            label: `Treino ${sp.label}`,
+            title: `Treino ${sp.label} — ${sp.title}`,
+            focusMuscles: muscles,
+            estimatedMinutes: Math.max(20, sp.exercises.length * 8),
+            exercises: sp.exercises,
+          });
+        };
+
+        return (
+          <div className="p-3.5 rounded-2xl bg-neutral-950 border border-orange-500/40 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-white flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-orange-500" />
+                Ciclo Semanal (Repete Toda Semana)
+              </span>
+              <span className="text-[10px] font-bold text-orange-400">
+                Hoje: {todayMeta.full}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1">
+              {daysList.map((d) => {
+                const val = schedule[d.key] || 'rest';
+                const sp = val !== 'rest' ? splits.find((s) => s.id === val) : null;
+                const isToday = d.key === todayKey;
+                return (
+                  <button
+                    key={d.key}
+                    type="button"
+                    onClick={() => {
+                      if (sp && onSelectSplit) onSelectSplit(sp.id);
+                    }}
+                    className={`py-1.5 px-0.5 rounded-xl border text-center transition-all ${
+                      isToday
+                        ? 'bg-orange-500 border-orange-400 text-black'
+                        : sp
+                        ? 'bg-black border-neutral-800 text-white hover:border-orange-500/50'
+                        : 'bg-black/60 border-neutral-900 text-neutral-600'
+                    }`}
+                  >
+                    <p className="text-[9px] font-black uppercase">{d.short}</p>
+                    <p className="text-[10px] font-black mt-0.5">
+                      {sp ? sp.label : 'OFF'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {todaySplit && todaySplit.exercises.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => launchSplit(todaySplit)}
+                className="w-full py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-400 text-black font-black text-xs flex items-center justify-center gap-1.5"
+              >
+                <Play className="w-3.5 h-3.5 fill-black" />
+                Iniciar Treino de Hoje: Treino {todaySplit.label} ({todaySplit.title})
+              </button>
+            ) : (
+              <p className="text-[11px] text-neutral-400 text-center py-1 bg-black rounded-xl border border-neutral-900">
+                Hoje ({todayMeta.full}) é dia de <strong className="text-white">Descanso / Recuperação</strong> no seu ciclo semanal.
+              </p>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Student's Personalized Workout Card (Enabled by Trainer) */}
       <div className="p-4 rounded-3xl bg-neutral-950 border-2 border-orange-500 space-y-3 shadow-lg shadow-orange-500/10">

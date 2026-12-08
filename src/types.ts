@@ -279,6 +279,11 @@ export interface StudentWorkoutSplit {
   exercises: WorkoutExerciseTarget[];
 }
 
+export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/** Maps each weekday (Mon-Sun) to a StudentWorkoutSplit.id or 'rest'. Repeats every week automatically. */
+export type WeeklySchedule = Partial<Record<WeekdayKey, string | 'rest'>>;
+
 export interface CheckInRecord {
   id: string;
   dateISO: string;
@@ -342,6 +347,7 @@ export interface Student {
   customWorkoutTitle: string;
   workoutSplits?: StudentWorkoutSplit[];
   activeSplitId?: string;
+  weeklySchedule?: WeeklySchedule;
   assessments?: BodyAssessment[];
   checkIns?: CheckInRecord[];
   anamnesis?: AnamnesisRecord;

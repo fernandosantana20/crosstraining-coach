@@ -21,6 +21,7 @@ import {
   StudentWorkoutSplit,
   TrainerAccount,
   UserProfile,
+  WeeklySchedule,
   WorkoutExerciseTarget,
   WorkoutPlan,
   WorkoutSession,
@@ -389,6 +390,7 @@ function studentToRow(s: Student) {
     membership: s.membership || null,
     assessments: s.assessments || [],
     workout_splits: s.workoutSplits || [],
+    weekly_schedule: s.weeklySchedule || {},
     check_ins: s.checkIns || [],
     anamnesis: s.anamnesis || null,
     workout_updated_at: s.workoutUpdatedAtISO || null,
@@ -438,6 +440,10 @@ function rowToStudent(row: Record<string, unknown>): Student {
     injuries: Array.isArray(row.injuries) ? (row.injuries as InjuryRecord[]) : [],
     workoutSplits: rawSplits,
     activeSplitId: rawSplits?.[0]?.id,
+    weeklySchedule:
+      row.weekly_schedule && typeof row.weekly_schedule === 'object'
+        ? (row.weekly_schedule as WeeklySchedule)
+        : undefined,
     assessments: rawAssessments,
     checkIns: rawCheckIns,
     anamnesis: (row.anamnesis as AnamnesisRecord | null | undefined) || undefined,
@@ -1825,6 +1831,26 @@ export function useAppStore() {
     [syncStudentToCloud]
   );
 
+  const updateStudentWeeklySchedule = useCallback(
+    (studentId: string, weeklySchedule: WeeklySchedule) => {
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) =>
+          s.id === studentId
+            ? {
+                ...s,
+                weeklySchedule,
+                workoutUpdatedAtISO: new Date().toISOString(),
+              }
+            : s
+        );
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
   const clearStudentWorkouts = useCallback(
     (studentId: string) => {
       setState((prev) => {
@@ -1834,6 +1860,7 @@ export function useAppStore() {
                 ...s,
                 workoutSplits: [],
                 activeSplitId: undefined,
+                weeklySchedule: {},
                 customWorkoutTitle: '',
                 enabledExercises: [],
               }
@@ -2601,6 +2628,7 @@ export function useAppStore() {
     selectStudentSplit,
     addStudentSplit,
     deleteStudentSplit,
+    updateStudentWeeklySchedule,
     clearStudentWorkouts,
     removeExerciseFromSplit,
     applyPresetSplitsToStudent,

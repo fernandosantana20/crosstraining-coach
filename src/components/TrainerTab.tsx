@@ -15,12 +15,16 @@ import {
   Pencil,
   HeartPulse,
   Clock,
+  Calendar,
+  RefreshCw,
 } from 'lucide-react';
 import {
   AnamnesisRecord,
   Exercise,
   MuscleGroup,
   Student,
+  WeekdayKey,
+  WeeklySchedule,
   WorkoutDay,
   WorkoutExerciseTarget,
   WorkoutPlan,
@@ -59,6 +63,7 @@ interface TrainerTabProps {
   onSelectSplit?: (studentId: string, splitId: string) => void;
   onAddSplit?: (studentId: string, title: string) => void;
   onDeleteSplit?: (studentId: string, splitId: string) => void;
+  onUpdateWeeklySchedule?: (studentId: string, schedule: WeeklySchedule) => void;
   onClearWorkouts?: (studentId: string) => void;
   onRemoveExerciseFromSplit?: (studentId: string, splitId: string, exerciseId: string) => void;
   onApplyPresetSplits?: (
@@ -100,6 +105,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onSelectSplit,
   onAddSplit,
   onDeleteSplit,
+  onUpdateWeeklySchedule,
   onClearWorkouts,
   onRemoveExerciseFromSplit,
   onApplyPresetSplits,
@@ -113,7 +119,18 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [showNewSplit, setShowNewSplit] = useState(false);
   const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
+  const [showWeeklyCycle, setShowWeeklyCycle] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  const WEEKDAYS: { key: WeekdayKey; short: string; label: string }[] = [
+    { key: 'mon', short: 'Seg', label: 'Segunda' },
+    { key: 'tue', short: 'Ter', label: 'Terça' },
+    { key: 'wed', short: 'Qua', label: 'Quarta' },
+    { key: 'thu', short: 'Qui', label: 'Quinta' },
+    { key: 'fri', short: 'Sex', label: 'Sexta' },
+    { key: 'sat', short: 'Sáb', label: 'Sábado' },
+    { key: 'sun', short: 'Dom', label: 'Domingo' },
+  ];
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'Todos' | MuscleGroup>('Todos');
@@ -602,6 +619,114 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                 </button>
               </div>
             )}
+
+            {/* Weekly Repeating Cycle Editor (Mon-Sun) */}
+            {onUpdateWeeklySchedule && (activeStudent.workoutSplits?.length || 0) > 0 && (() => {
+              const splits = activeStudent.workoutSplits || [];
+              const schedule = activeStudent.weeklySchedule || {};
+              const configuredDays = WEEKDAYS.filter(
+                (d) => schedule[d.key] && schedule[d.key] !== 'rest'
+              ).length;
+
+              const handleAutoFillWeek = () => {
+                if (splits.length === 0) return;
+                const next: WeeklySchedule = {
+                  mon: splits[0 % splits.length].id,
+                  tue: splits[1 % splits.length].id,
+                  wed: splits[2 % splits.length].id,
+                  thu: splits[3 % splits.length].id,
+                  fri: splits[4 % splits.length].id,
+                  sat: 'rest',
+                  sun: 'rest',
+                };
+                onUpdateWeeklySchedule(activeStudent.id, next);
+              };
+
+              return (
+                <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowWeeklyCycle((v) => !v)}
+                      className="flex items-center gap-1.5 text-left"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                      <div>
+                        <p className="text-[11px] font-black text-white flex items-center gap-1">
+                          Ciclo Semanal Recorrente
+                          {configuredDays > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-400 text-[9px]">
+                              {configuredDays}d/sem
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[9px] text-neutral-400">
+                          Repete automaticamente toda semana até você alterar
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowWeeklyCycle((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] font-black text-orange-400 shrink-0"
+                    >
+                      {showWeeklyCycle ? 'Ocultar' : 'Configurar'}
+                    </button>
+                  </div>
+
+                  {showWeeklyCycle && (
+                    <div className="space-y-2 pt-2 border-t border-neutral-900">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-neutral-400 flex items-center gap-1">
+                          <RefreshCw className="w-3 h-3 text-orange-500" />
+                          Defina o treino de cada dia:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleAutoFillWeek}
+                          className="px-2 py-1 rounded-lg bg-orange-500 text-black text-[10px] font-black"
+                        >
+                          Preencher Seg–Sex
+                        </button>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {WEEKDAYS.map((day) => {
+                          const assigned = schedule[day.key] || 'rest';
+                          return (
+                            <div
+                              key={day.key}
+                              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-neutral-950 border border-neutral-900"
+                            >
+                              <span className="text-[11px] font-black text-white w-16 shrink-0">
+                                {day.label}
+                              </span>
+                              <select
+                                value={assigned}
+                                onChange={(e) =>
+                                  onUpdateWeeklySchedule(activeStudent.id, {
+                                    ...schedule,
+                                    [day.key]: e.target.value,
+                                  })
+                                }
+                                className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-black border border-neutral-800 text-[11px] font-bold text-white focus:outline-none focus:border-orange-500"
+                              >
+                                <option value="rest">Descanso (OFF)</option>
+                                {splits.map((sp) => (
+                                  <option key={sp.id} value={sp.id}>
+                                    Treino {sp.label} — {sp.title}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Full Workout Overview Panel (All Splits + Delete buttons) */}
             {showFullWorkoutOverview && (

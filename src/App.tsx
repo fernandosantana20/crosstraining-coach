@@ -451,6 +451,7 @@ export default function App() {
               onSelectSplit={store.selectStudentSplit}
               onAddSplit={store.addStudentSplit}
               onDeleteSplit={store.deleteStudentSplit}
+              onUpdateWeeklySchedule={store.updateStudentWeeklySchedule}
               onClearWorkouts={store.clearStudentWorkouts}
               onRemoveExerciseFromSplit={store.removeExerciseFromSplit}
               onApplyPresetSplits={store.applyPresetSplitsToStudent}
