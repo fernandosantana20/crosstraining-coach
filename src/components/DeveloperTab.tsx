@@ -128,7 +128,43 @@ const PALETTE_PRESETS = [
   { name: 'Preto & Verde Neon', accent: '#22C55E', bg: '#000000', surface: '#080C0A' },
   { name: 'Preto & Dourado', accent: '#F59E0B', bg: '#000000', surface: '#0C0B08' },
   { name: 'Obsidian & Azul', accent: '#3B82F6', bg: '#050810', surface: '#0B1120' },
+  { name: 'Roxo Power', accent: '#A855F7', bg: '#07050D', surface: '#120C1F' },
+  { name: 'Rosa Fitness', accent: '#EC4899', bg: '#0A0508', surface: '#170B12' },
+  { name: 'Ciano Elétrico', accent: '#06B6D4', bg: '#040B0D', surface: '#09161A' },
+  { name: 'Grafite & Lima', accent: '#84CC16', bg: '#090A08', surface: '#141712' },
+  { name: 'Esmeralda Studio', accent: '#10B981', bg: '#050B09', surface: '#0B1914' },
+  { name: 'Vinho / Bordô', accent: '#E11D48', bg: '#0C0608', surface: '#190B10' },
+  { name: 'Titânio & Prata', accent: '#E5E7EB', bg: '#09090B', surface: '#18181B' },
+  { name: 'Marinho & Amarelo', accent: '#FACC15', bg: '#060B18', surface: '#0E172E' },
+  { name: 'Índigo Tech', accent: '#6366F1', bg: '#060714', surface: '#10132B' },
 ];
+
+const QUICK_COLOR_GRID = [
+  '#FF6B00', '#F97316', '#F59E0B', '#FACC15', '#84CC16', '#22C55E',
+  '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#6366F1',
+  '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E', '#EF4444',
+  '#FFFFFF', '#D4D4D8', '#71717A', '#18181B', '#0A0A0A', '#000000',
+];
+
+function hslToHex(h: number, s: number, l: number): string {
+  const sNorm = s / 100;
+  const lNorm = l / 100;
+  const c = (1 - Math.abs(2 * lNorm - 1)) * sNorm;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = lNorm - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const toHex = (v: number) =>
+    Math.round((v + m) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
 
 const FONTS: AppThemeConfig['fontFamily'][] = [
   'Inter',
@@ -227,6 +263,20 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   const [simTicket, setSimTicket] = useState(149.9);
   const [simInfra, setSimInfra] = useState<'vps' | 'supabase_pro'>('supabase_pro');
   const [copiedPitch, setCopiedPitch] = useState(false);
+
+  // Interactive Variable Color Studio state
+  const [colorTarget, setColorTarget] = useState<'accentColor' | 'backgroundColor' | 'surfaceColor'>('accentColor');
+  const [pickerHue, setPickerHue] = useState(25);
+  const [pickerSat, setPickerSat] = useState(100);
+  const [pickerLight, setPickerLight] = useState(50);
+
+  const applyHslColor = (h: number, s: number, l: number) => {
+    setPickerHue(h);
+    setPickerSat(s);
+    setPickerLight(l);
+    const hex = hslToHex(h, s, l);
+    onUpdateTheme({ [colorTarget]: hex });
+  };
 
   const handleCreateGymTenant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -929,76 +979,190 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
             </div>
           </div>
 
-          {/* Color Palette */}
-          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
-            <h2 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
-              <Palette className="w-4 h-4" />
-              Paleta de Cores (Ao Vivo)
-            </h2>
+          {/* Color Palette Studio (14 Presets + Interactive Variable Color Grid) */}
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+                <Palette className="w-4 h-4" />
+                Estúdio de Paleta (Ao Vivo + Nuvem)
+              </h2>
+              <button
+                type="button"
+                onClick={onResetTheme}
+                className="text-[10px] font-bold text-neutral-400 hover:text-white flex items-center gap-1"
+                title="Voltar para Preto & Laranja padrão"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Padrão
+              </button>
+            </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {PALETTE_PRESETS.map((p) => {
-                const active = theme.accentColor.toLowerCase() === p.accent.toLowerCase();
-                return (
+            {/* 14 Curated Multi-Gym Presets */}
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                14 Temas Prontos para Academias
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {PALETTE_PRESETS.map((p) => {
+                  const active =
+                    theme.accentColor.toLowerCase() === p.accent.toLowerCase() &&
+                    theme.backgroundColor.toLowerCase() === p.bg.toLowerCase();
+                  return (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() =>
+                        onUpdateTheme({
+                          accentColor: p.accent,
+                          backgroundColor: p.bg,
+                          surfaceColor: p.surface,
+                        })
+                      }
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[10px] font-bold transition-all ${
+                        active
+                          ? 'bg-white text-black border-white'
+                          : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/25 shrink-0"
+                        style={{ backgroundColor: p.accent }}
+                      />
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Variable Color Picker Target Selector */}
+            <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-black uppercase tracking-wider text-orange-400">
+                  Paleta Variável Livre (Qualquer Cor)
+                </p>
+                <span className="text-[10px] font-mono font-bold text-white">
+                  {theme[colorTarget]}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['accentColor', 'Destaque'],
+                    ['backgroundColor', 'Fundo'],
+                    ['surfaceColor', 'Cards'],
+                  ] as const
+                ).map(([key, label]) => (
                   <button
-                    key={p.name}
+                    key={key}
                     type="button"
-                    onClick={() =>
-                      onUpdateTheme({
-                        accentColor: p.accent,
-                        backgroundColor: p.bg,
-                        surfaceColor: p.surface,
-                      })
-                    }
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold ${
-                      active
-                        ? 'bg-white text-black border-white'
-                        : 'bg-black text-neutral-300 border-neutral-800'
+                    onClick={() => setColorTarget(key)}
+                    className={`py-1.5 px-2 rounded-xl border text-[10px] font-black flex items-center justify-center gap-1.5 ${
+                      colorTarget === key
+                        ? 'bg-orange-500 text-black border-orange-400'
+                        : 'bg-neutral-950 text-neutral-300 border-neutral-800'
                     }`}
                   >
                     <span
-                      className="w-3 h-3 rounded-full border border-white/20"
-                      style={{ backgroundColor: p.accent }}
+                      className="w-2.5 h-2.5 rounded-full border border-black/40 shrink-0"
+                      style={{ backgroundColor: theme[key] }}
                     />
-                    {p.name}
+                    {label}
                   </button>
-                );
-              })}
-            </div>
+                ))}
+              </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              <label className="p-2.5 rounded-xl bg-black border border-neutral-800 flex flex-col items-center gap-1.5 cursor-pointer">
-                <span className="text-[10px] font-bold text-neutral-400">Cor Destaque</span>
+              {/* 2D Clickable Color Grid (Saturation x Lightness for active Hue) */}
+              <div
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const xPct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  const yPct = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+                  const sat = Math.round(xPct * 100);
+                  const light = Math.round((1 - yPct) * 85 + 5);
+                  applyHslColor(pickerHue, sat, light);
+                }}
+                className="relative w-full h-32 rounded-2xl border border-neutral-700 cursor-crosshair overflow-hidden select-none"
+                style={{
+                  background: `linear-gradient(to bottom, #ffffff, transparent 50%, #000000), linear-gradient(to right, #808080, hsl(${pickerHue}, 100%, 50%))`,
+                }}
+                title="Toque em qualquer ponto do grid para escolher a cor"
+              >
+                <span
+                  className="absolute w-4 h-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md pointer-events-none"
+                  style={{
+                    left: `${pickerSat}%`,
+                    top: `${Math.max(5, Math.min(95, 100 - ((pickerLight - 5) / 85) * 100))}%`,
+                    backgroundColor: theme[colorTarget],
+                  }}
+                />
+              </div>
+
+              {/* Rainbow Hue Spectrum Slider */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-neutral-400">
+                  <span>Matiz (Espectro 0°–360°)</span>
+                  <span className="font-mono text-white">{pickerHue}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={360}
+                  value={pickerHue}
+                  onChange={(e) =>
+                    applyHslColor(Number(e.target.value), pickerSat, pickerLight)
+                  }
+                  className="w-full h-3 rounded-full appearance-none cursor-pointer"
+                  style={{
+                    background:
+                      'linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)',
+                  }}
+                />
+              </div>
+
+              {/* 24 Quick Color Swatch Grid */}
+              <div className="grid grid-cols-8 gap-1.5">
+                {QUICK_COLOR_GRID.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => onUpdateTheme({ [colorTarget]: hex })}
+                    className={`h-6 rounded-lg border transition-transform active:scale-90 ${
+                      theme[colorTarget].toLowerCase() === hex.toLowerCase()
+                        ? 'border-white scale-105 ring-1 ring-white'
+                        : 'border-white/15'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                    title={hex}
+                    aria-label={`Cor ${hex}`}
+                  />
+                ))}
+              </div>
+
+              {/* Native Picker + Editable HEX Input */}
+              <div className="flex items-center gap-2 pt-1">
                 <input
                   type="color"
-                  value={theme.accentColor}
-                  onChange={(e) => onUpdateTheme({ accentColor: e.target.value })}
-                  className="w-10 h-7 bg-transparent border-0 cursor-pointer"
+                  value={theme[colorTarget]}
+                  onChange={(e) => onUpdateTheme({ [colorTarget]: e.target.value.toUpperCase() })}
+                  className="w-10 h-9 rounded-xl bg-transparent border border-neutral-700 cursor-pointer shrink-0"
+                  title="Seletor nativo do sistema"
                 />
-                <span className="text-[10px] font-mono text-white">{theme.accentColor}</span>
-              </label>
-
-              <label className="p-2.5 rounded-xl bg-black border border-neutral-800 flex flex-col items-center gap-1.5 cursor-pointer">
-                <span className="text-[10px] font-bold text-neutral-400">Cor Fundo</span>
                 <input
-                  type="color"
-                  value={theme.backgroundColor}
-                  onChange={(e) => onUpdateTheme({ backgroundColor: e.target.value })}
-                  className="w-10 h-7 bg-transparent border-0 cursor-pointer"
+                  type="text"
+                  value={theme[colorTarget]}
+                  onChange={(e) => {
+                    const val = e.target.value.trim();
+                    if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
+                      onUpdateTheme({ [colorTarget]: val.toUpperCase() });
+                    }
+                  }}
+                  placeholder="#FF6B00"
+                  maxLength={7}
+                  className="flex-1 px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs font-mono font-bold text-white focus:outline-none focus:border-orange-500"
                 />
-                <span className="text-[10px] font-mono text-white">{theme.backgroundColor}</span>
-              </label>
-
-              <label className="p-2.5 rounded-xl bg-black border border-neutral-800 flex flex-col items-center gap-1.5 cursor-pointer">
-                <span className="text-[10px] font-bold text-neutral-400">Superfície</span>
-                <input
-                  type="color"
-                  value={theme.surfaceColor}
-                  onChange={(e) => onUpdateTheme({ surfaceColor: e.target.value })}
-                  className="w-10 h-7 bg-transparent border-0 cursor-pointer"
-                />
-                <span className="text-[10px] font-mono text-white">{theme.surfaceColor}</span>
-              </label>
+              </div>
             </div>
           </div>
 
