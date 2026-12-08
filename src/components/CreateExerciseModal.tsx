@@ -34,6 +34,7 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({
   const [instructions, setInstructions] = useState('');
   const [mediaUrl, setMediaUrl] = useState<string | undefined>(undefined);
   const [mediaType, setMediaType] = useState<'image' | 'video' | undefined>(undefined);
+  const [youtubeUrl, setYoutubeUrl] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const handleMediaPick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,6 +100,7 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({
       isCustom: true,
       customMediaUrl: mediaUrl,
       customMediaType: mediaType,
+      youtubeUrl: youtubeUrl.trim() || undefined,
     };
 
     onSave(newExercise);
@@ -220,6 +222,19 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({
                 Tirar Foto ou Escolher Vídeo da Galeria
               </button>
             )}
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-neutral-300">
+              Link do YouTube — Vídeo Embutido (opcional)
+            </label>
+            <input
+              type="url"
+              value={youtubeUrl}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              placeholder="Ex: https://youtu.be/... (visível ao aluno se liberado no Gestor)"
+              className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-orange-500"
+            />
           </div>
 
           <div>

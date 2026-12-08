@@ -88,6 +88,8 @@ export interface Exercise {
   injuryCautions?: InjuryArea[];
   /** Optional YouTube search query override for free demo video lookup */
   youtubeQuery?: string;
+  /** Optional direct YouTube video URL pasted by trainer/owner for embedded playback */
+  youtubeUrl?: string;
 }
 
 export interface WorkoutExerciseTarget {
@@ -362,6 +364,13 @@ export interface SaaSConfig {
   gyms: GymTenant[];
 }
 
+export interface StudentVideoPermissions {
+  /** Shows the free YouTube demo search button to this student (default: false) */
+  allowYoutubeSearch?: boolean;
+  /** Shows the embedded YouTube player (trainer/owner curated URLs) to this student (default: false) */
+  allowYoutubeEmbed?: boolean;
+}
+
 export interface Student {
   id: string;
   name: string;
@@ -388,6 +397,8 @@ export interface Student {
   assessments?: BodyAssessment[];
   checkIns?: CheckInRecord[];
   anamnesis?: AnamnesisRecord;
+  /** Per-student visibility toggles controlled in the Owner/Gestor panel */
+  videoPermissions?: StudentVideoPermissions;
   workoutUpdatedAtISO?: string;
   membership?: StudentMembership;
 }

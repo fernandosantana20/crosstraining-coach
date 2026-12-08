@@ -7,6 +7,7 @@ interface EditStudentModalProps {
   student: Student;
   trainers?: TrainerAccount[];
   canReassignTrainer?: boolean;
+  showVideoPermissions?: boolean;
   onSave: (
     patch: Partial<
       Pick<
@@ -22,6 +23,7 @@ interface EditStudentModalProps {
         | 'cpf'
         | 'birthDate'
         | 'address'
+        | 'videoPermissions'
       >
     >
   ) => void;
@@ -32,6 +34,7 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
   student,
   trainers = [],
   canReassignTrainer = false,
+  showVideoPermissions = false,
   onSave,
   onClose,
 }) => {
@@ -47,6 +50,12 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
   const [level, setLevel] = useState<Student['level']>(student.level);
   const [weight, setWeight] = useState(String(student.bodyWeightKg));
   const [notes, setNotes] = useState(student.notes);
+  const [allowYoutubeEmbed, setAllowYoutubeEmbed] = useState(
+    Boolean(student.videoPermissions?.allowYoutubeEmbed)
+  );
+  const [allowYoutubeSearch, setAllowYoutubeSearch] = useState(
+    Boolean(student.videoPermissions?.allowYoutubeSearch)
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +77,14 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
       level,
       bodyWeightKg: Math.max(30, parseFloat(weight) || student.bodyWeightKg),
       notes: notes.trim(),
+      ...(showVideoPermissions
+        ? {
+            videoPermissions: {
+              allowYoutubeEmbed,
+              allowYoutubeSearch,
+            },
+          }
+        : {}),
     });
   };
 
@@ -235,6 +252,47 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
               className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
             />
           </div>
+
+          {showVideoPermissions && (
+            <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2.5">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-orange-400">
+                  Vídeos do YouTube para este Aluno
+                </div>
+                <p className="text-[10px] text-neutral-500 mt-0.5">
+                  Marque abaixo o que deve aparecer na tela do aluno. Desmarcado = oculto para o aluno.
+                </p>
+              </div>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowYoutubeEmbed}
+                  onChange={(e) => setAllowYoutubeEmbed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-orange-500 shrink-0"
+                />
+                <span className="text-xs text-neutral-200 leading-snug">
+                  <strong className="text-white">Vídeo embutido do YouTube</strong>
+                  <span className="block text-[10px] text-neutral-400">
+                    Exibe o player interno com o link do YouTube cadastrado pelo treinador/gestor.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowYoutubeSearch}
+                  onChange={(e) => setAllowYoutubeSearch(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-orange-500 shrink-0"
+                />
+                <span className="text-xs text-neutral-200 leading-snug">
+                  <strong className="text-white">Botão de busca de vídeo no YouTube</strong>
+                  <span className="block text-[10px] text-neutral-400">
+                    Exibe o botão "Ver vídeo demonstrativo no YouTube (Grátis)" no exercício.
+                  </span>
+                </span>
+              </label>
+            </div>
+          )}
         </div>
 
         <div className="p-4 border-t border-neutral-800 bg-black flex gap-2">

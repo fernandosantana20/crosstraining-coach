@@ -1941,3 +1941,28 @@ export function getFreeExerciseVideoUrl(ex: Exercise): string {
   const query = ex.youtubeQuery || `execução correta ${ex.name} academia`;
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
+
+/** Extracts a valid 11-character YouTube video ID from any standard YouTube link. */
+export function extractYoutubeVideoId(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  // Raw 11-char ID
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const re of patterns) {
+    const m = trimmed.match(re);
+    if (m?.[1]) return m[1];
+  }
+  return null;
+}
+
+/** Converts a YouTube URL into a privacy-enhanced embed URL for in-app playback. */
+export function getYoutubeEmbedUrl(url?: string): string | null {
+  const id = extractYoutubeVideoId(url);
+  if (!id) return null;
+  return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`;
+}

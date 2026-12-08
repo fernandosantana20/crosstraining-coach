@@ -1423,6 +1423,43 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                   )}
                 </div>
               </div>
+
+              {/* Per-student YouTube Video Visibility Toggles (Owner/Gestor control) */}
+              <div className="pt-2 border-t border-neutral-800/70 flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold text-neutral-500">Vídeos p/ aluno:</span>
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black border border-neutral-800 text-[10px] font-bold text-neutral-300 cursor-pointer hover:border-orange-500/50">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(st.videoPermissions?.allowYoutubeEmbed)}
+                    onChange={(e) =>
+                      onUpdateStudent(st.id, {
+                        videoPermissions: {
+                          ...st.videoPermissions,
+                          allowYoutubeEmbed: e.target.checked,
+                        },
+                      })
+                    }
+                    className="w-3 h-3 accent-orange-500"
+                  />
+                  Vídeo embutido
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black border border-neutral-800 text-[10px] font-bold text-neutral-300 cursor-pointer hover:border-orange-500/50">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(st.videoPermissions?.allowYoutubeSearch)}
+                    onChange={(e) =>
+                      onUpdateStudent(st.id, {
+                        videoPermissions: {
+                          ...st.videoPermissions,
+                          allowYoutubeSearch: e.target.checked,
+                        },
+                      })
+                    }
+                    className="w-3 h-3 accent-orange-500"
+                  />
+                  Busca YouTube
+                </label>
+              </div>
             </div>
           );
         })}
@@ -1486,6 +1523,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           student={editingStudent}
           trainers={trainers}
           canReassignTrainer
+          showVideoPermissions
           onSave={(patch) => {
             onUpdateStudent(editingStudent.id, patch);
             setEditingStudent(null);

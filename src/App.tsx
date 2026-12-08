@@ -660,6 +660,15 @@ export default function App() {
             onUpdateMedia={(url, type) =>
               store.updateExerciseMedia(selectedExercise.id, url, type)
             }
+            onUpdateYoutubeUrl={(url) =>
+              store.updateExerciseYoutubeUrl(selectedExercise.id, url)
+            }
+            allowYoutubeEmbedForStudent={Boolean(
+              store.activeStudent.videoPermissions?.allowYoutubeEmbed
+            )}
+            allowYoutubeSearchForStudent={Boolean(
+              store.activeStudent.videoPermissions?.allowYoutubeSearch
+            )}
             onQuickTrain={handleQuickTrainExercise}
             onClose={() => setSelectedExerciseId(null)}
           />

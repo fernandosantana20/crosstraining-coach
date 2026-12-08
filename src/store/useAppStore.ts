@@ -414,6 +414,7 @@ function studentToRow(s: Student) {
     weekly_schedule: s.weeklySchedule || {},
     check_ins: s.checkIns || [],
     anamnesis: s.anamnesis || null,
+    video_permissions: s.videoPermissions || null,
     workout_updated_at: s.workoutUpdatedAtISO || null,
     updated_at: new Date().toISOString(),
   };
@@ -468,6 +469,7 @@ function rowToStudent(row: Record<string, unknown>): Student {
     assessments: rawAssessments,
     checkIns: rawCheckIns,
     anamnesis: (row.anamnesis as AnamnesisRecord | null | undefined) || undefined,
+    videoPermissions: (row.video_permissions as Student['videoPermissions'] | null | undefined) || undefined,
     workoutUpdatedAtISO: row.workout_updated_at ? String(row.workout_updated_at) : undefined,
     membership: rawMembership
       ? reconcileMembershipCycles(String(row.id), rawMembership, DEFAULT_MEMBERSHIP_PLANS)
@@ -626,6 +628,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
                   ...ex,
                   customMediaUrl: saved.customMediaUrl,
                   customMediaType: saved.customMediaType,
+                  youtubeUrl: saved.youtubeUrl,
                 }
               : ex;
           });
@@ -864,10 +867,12 @@ export function useAppStore() {
           const mergedBuiltIn = INITIAL_EXERCISES.map((ex) => {
             const ov = overrideMap.get(ex.id);
             if (!ov) return ex;
+            const payloadYoutube = (ov.payload as Partial<Exercise> | null)?.youtubeUrl;
             return {
               ...ex,
               customMediaUrl: ov.custom_media_url || ex.customMediaUrl,
               customMediaType: ov.custom_media_type || ex.customMediaType,
+              youtubeUrl: payloadYoutube || ex.youtubeUrl,
             };
           });
           const customFromCloud = overrides
@@ -2358,9 +2363,44 @@ export function useAppStore() {
             .upsert({
               id: exerciseId,
               is_custom: Boolean(target.isCustom),
-              payload: target.isCustom ? target : null,
+              payload: target.isCustom
+                ? target
+                : target.youtubeUrl
+                  ? { youtubeUrl: target.youtubeUrl }
+                  : null,
               custom_media_url: url || null,
               custom_media_type: type || null,
+              updated_at: new Date().toISOString(),
+            })
+            .then(() => {});
+        }
+        return { ...prev, exercises: nextExercises };
+      });
+    },
+    []
+  );
+
+  const updateExerciseYoutubeUrl = useCallback(
+    (exerciseId: string, youtubeUrl: string | undefined) => {
+      const cleaned = youtubeUrl?.trim() || undefined;
+      setState((prev) => {
+        const nextExercises = prev.exercises.map((ex) =>
+          ex.id === exerciseId ? { ...ex, youtubeUrl: cleaned } : ex
+        );
+        const target = nextExercises.find((e) => e.id === exerciseId);
+        if (supabase && target) {
+          supabase
+            .from('exercise_overrides')
+            .upsert({
+              id: exerciseId,
+              is_custom: Boolean(target.isCustom),
+              payload: target.isCustom
+                ? target
+                : cleaned
+                  ? { youtubeUrl: cleaned }
+                  : null,
+              custom_media_url: target.customMediaUrl || null,
+              custom_media_type: target.customMediaType || null,
               updated_at: new Date().toISOString(),
             })
             .then(() => {});
@@ -2735,6 +2775,7 @@ export function useAppStore() {
     toggleFavorite,
     markExerciseRecent,
     updateExerciseMedia,
+    updateExerciseYoutubeUrl,
     setActivePlanId,
     addCustomPlan,
     addCustomExercise,
