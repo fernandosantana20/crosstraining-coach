@@ -122,6 +122,8 @@ export interface LoggedExercise {
   note?: string;
 }
 
+export type WorkoutFeeling = 'otimo' | 'normal' | 'cansado' | 'dor';
+
 export interface WorkoutSession {
   id: string;
   studentId: string;
@@ -131,6 +133,9 @@ export interface WorkoutSession {
   durationSeconds: number;
   totalVolumeKg: number;
   exercises: LoggedExercise[];
+  rpe?: number; // 1-10 Perceived Exertion (PSE)
+  feeling?: WorkoutFeeling;
+  feedbackNote?: string;
 }
 
 export interface WeightEntry {

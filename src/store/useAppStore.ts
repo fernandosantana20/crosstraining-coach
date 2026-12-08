@@ -485,6 +485,9 @@ function sessionToRow(s: WorkoutSession) {
     duration_seconds: s.durationSeconds,
     total_volume_kg: s.totalVolumeKg,
     exercises: s.exercises,
+    rpe: s.rpe ?? null,
+    feeling: s.feeling ?? null,
+    feedback_note: s.feedbackNote ?? null,
   };
 }
 
@@ -498,6 +501,9 @@ function rowToSession(row: Record<string, unknown>): WorkoutSession {
     durationSeconds: Number(row.duration_seconds ?? 0),
     totalVolumeKg: Number(row.total_volume_kg ?? 0),
     exercises: Array.isArray(row.exercises) ? (row.exercises as WorkoutSession['exercises']) : [],
+    rpe: row.rpe != null ? Number(row.rpe) : undefined,
+    feeling: (row.feeling as WorkoutSession['feeling']) || undefined,
+    feedbackNote: row.feedback_note ? String(row.feedback_note) : undefined,
   };
 }
 

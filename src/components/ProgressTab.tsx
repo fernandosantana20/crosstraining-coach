@@ -839,7 +839,13 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                     <p className="text-[11px] text-neutral-400">
                       {dateLabel} • {Math.round(s.durationSeconds / 60)} min •{' '}
                       {s.exercises.length} exerc.
+                      {s.rpe !== undefined ? ` • PSE ${s.rpe}/10` : ''}
                     </p>
+                    {s.feedbackNote && (
+                      <p className="text-[10px] text-orange-300 truncate mt-0.5">
+                        “{s.feedbackNote}”
+                      </p>
+                    )}
                   </div>
                 </div>
                 <span className="text-xs font-black text-orange-400 shrink-0">

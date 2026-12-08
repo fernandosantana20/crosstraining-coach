@@ -18,6 +18,7 @@ import {
   LoggedExercise,
   LoggedSet,
   WorkoutDay,
+  WorkoutFeeling,
   WorkoutSession,
 } from '../types';
 import { calculate1RM } from '../store/useAppStore';
@@ -76,6 +77,9 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
   const [showTips, setShowTips] = useState(false);
   const [showNoteBox, setShowNoteBox] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
+  const [feedbackRpe, setFeedbackRpe] = useState<number>(7);
+  const [feedbackFeeling, setFeedbackFeeling] = useState<WorkoutFeeling>('otimo');
+  const [feedbackNote, setFeedbackNote] = useState('');
 
   const [loggedExercises, setLoggedExercises] = useState<LoggedExercise[]>(() =>
     day.exercises.map((target) => ({
@@ -219,6 +223,9 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
       durationSeconds: Math.max(60, elapsedSec),
       totalVolumeKg: Math.round(totalVolumeKg),
       exercises: loggedExercises,
+      rpe: feedbackRpe,
+      feeling: feedbackFeeling,
+      feedbackNote: feedbackNote.trim() || undefined,
     };
     onFinish(session);
   };
@@ -557,6 +564,87 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
                 <p className="text-sm font-black text-orange-400">
                   {totalVolumeKg.toLocaleString('pt-BR')} kg
                 </p>
+              </div>
+            </div>
+
+            {/* Post-Workout Student Feedback (PSE 1-10 + Feeling + Comment) */}
+            <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-3 text-left">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-orange-400 mb-1.5">
+                  Como você se sentiu?
+                </p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      ['otimo', 'Ótimo'],
+                      ['normal', 'Normal'],
+                      ['cansado', 'Cansado'],
+                      ['dor', 'Senti Dor'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFeedbackFeeling(key)}
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-black border transition-all ${
+                        feedbackFeeling === key
+                          ? key === 'dor'
+                            ? 'bg-red-500 text-white border-red-400'
+                            : 'bg-orange-500 text-black border-orange-400'
+                          : 'bg-neutral-950 text-neutral-400 border-neutral-800'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-[10px] mb-1.5">
+                  <span className="font-black uppercase tracking-wider text-orange-400">
+                    Nível de Esforço (PSE)
+                  </span>
+                  <span className="font-black text-white">
+                    {feedbackRpe}/10 •{' '}
+                    {feedbackRpe <= 3
+                      ? 'Leve'
+                      : feedbackRpe <= 6
+                      ? 'Moderado'
+                      : feedbackRpe <= 8
+                      ? 'Intenso'
+                      : 'Máximo'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-10 gap-1">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setFeedbackRpe(n)}
+                      className={`py-1.5 rounded-lg text-[10px] font-black border transition-all ${
+                        feedbackRpe === n
+                          ? 'bg-orange-500 text-black border-orange-400'
+                          : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-white'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-neutral-400 block mb-1">
+                  Feedback para seu Treinador (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={feedbackNote}
+                  onChange={(e) => setFeedbackNote(e.target.value)}
+                  placeholder="Ex: Treino pegou bem! Posso subir carga no Leg Press..."
+                  className="w-full px-2.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-white resize-none focus:outline-none focus:border-orange-500"
+                />
               </div>
             </div>
 

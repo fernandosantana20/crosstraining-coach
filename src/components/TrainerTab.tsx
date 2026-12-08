@@ -17,6 +17,7 @@ import {
   Clock,
   Calendar,
   RefreshCw,
+  MessageSquare,
 } from 'lucide-react';
 import {
   AnamnesisRecord,
@@ -28,6 +29,7 @@ import {
   WorkoutDay,
   WorkoutExerciseTarget,
   WorkoutPlan,
+  WorkoutSession,
 } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
 import { NATIONAL_GYM_PRESETS, NationalPresetLetter } from '../data/nationalPresets';
@@ -42,6 +44,7 @@ interface TrainerTabProps {
   trainerLabel: string;
   exercises: Exercise[];
   plans: WorkoutPlan[];
+  studentSessions?: WorkoutSession[];
   onSelectStudent: (id: string) => void;
   onAddStudent: (
     s: Omit<
@@ -87,6 +90,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   trainerLabel,
   exercises,
   plans,
+  studentSessions = [],
   onSelectStudent,
   onAddStudent,
   onDeleteStudent,
@@ -932,6 +936,80 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Recent Post-Workout Feedbacks from this Student */}
+      {(() => {
+        const feedbacks = studentSessions.filter(
+          (s) => s.rpe !== undefined || s.feeling || s.feedbackNote
+        );
+        if (feedbacks.length === 0) return null;
+        const feelingLabel = (f?: WorkoutSession['feeling']) =>
+          f === 'otimo'
+            ? 'Ótimo'
+            : f === 'normal'
+            ? 'Normal'
+            : f === 'cansado'
+            ? 'Cansado'
+            : f === 'dor'
+            ? 'Senti Dor'
+            : null;
+        return (
+          <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-2.5">
+            <h3 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5" />
+              Feedbacks Pós-Treino de {activeStudent.name.split(' ')[0]} ({feedbacks.length})
+            </h3>
+            <div className="space-y-2">
+              {feedbacks.slice(0, 3).map((s) => {
+                const d = new Date(s.dateISO);
+                const dateLabel = d.toLocaleDateString('pt-BR', {
+                  day: '2-digit',
+                  month: 'short',
+                });
+                return (
+                  <div
+                    key={s.id}
+                    className={`p-3 rounded-2xl bg-black border space-y-1.5 ${
+                      s.feeling === 'dor' ? 'border-red-500/50' : 'border-neutral-900'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-black text-white truncate">{s.dayTitle}</p>
+                      <span className="text-[10px] text-neutral-500 shrink-0">{dateLabel}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {s.rpe !== undefined && (
+                        <span className="px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-400 text-[10px] font-black">
+                          PSE {s.rpe}/10
+                        </span>
+                      )}
+                      {s.feeling && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                            s.feeling === 'dor'
+                              ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                              : 'bg-neutral-900 text-neutral-200 border-neutral-800'
+                          }`}
+                        >
+                          {feelingLabel(s.feeling)}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-neutral-400 font-bold">
+                        {s.totalVolumeKg.toLocaleString('pt-BR')} kg
+                      </span>
+                    </div>
+                    {s.feedbackNote && (
+                      <p className="text-[11px] text-neutral-300 leading-relaxed bg-neutral-950 border border-neutral-900 rounded-xl px-2.5 py-1.5">
+                        “{s.feedbackNote}”
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Enabled Exercises List with per-student Sets / Reps / Weight controls */}
       <div className="space-y-2.5">

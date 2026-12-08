@@ -443,6 +443,7 @@ export default function App() {
               }
               exercises={store.exercises}
               plans={store.plans}
+              studentSessions={store.activeStudentSessions}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
               onDeleteStudent={store.deleteStudent}
