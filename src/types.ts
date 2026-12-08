@@ -54,6 +54,14 @@ export type AnimationType =
   | 'cardio_bike'
   | 'cardio_run';
 
+export type InjuryArea =
+  | 'joelho'
+  | 'ombro'
+  | 'lombar'
+  | 'punho'
+  | 'pescoco'
+  | 'tornozelo';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -76,6 +84,10 @@ export interface Exercise {
   /** Optional real gym machine photo or video attached by trainer */
   customMediaUrl?: string;
   customMediaType?: 'image' | 'video';
+  /** Joint/injury areas where this exercise should be avoided or adapted */
+  injuryCautions?: InjuryArea[];
+  /** Optional YouTube search query override for free demo video lookup */
+  youtubeQuery?: string;
 }
 
 export interface WorkoutExerciseTarget {

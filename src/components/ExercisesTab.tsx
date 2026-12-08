@@ -139,13 +139,15 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
     onStartGroupWorkout(selectedGroups, chosen);
   };
   const [equipmentFilter, setEquipmentFilter] = useState<'Todos' | EquipmentCategory>('Todos');
+  const [difficultyFilter, setDifficultyFilter] = useState<'Todos' | Exercise['difficulty']>('Todos');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
 
   const isListingMode =
     selectedMuscle !== null ||
     search.trim().length > 0 ||
     quickFilter !== 'all' ||
-    equipmentFilter !== 'Todos';
+    equipmentFilter !== 'Todos' ||
+    difficultyFilter !== 'Todos';
 
   const filteredExercises = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -158,6 +160,9 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
       if (equipmentFilter !== 'Todos' && ex.equipmentCategory !== equipmentFilter) {
         return false;
       }
+      if (difficultyFilter !== 'Todos' && ex.difficulty !== difficultyFilter) {
+        return false;
+      }
       if (quickFilter === 'fav' && !favorites.includes(ex.id)) return false;
       if (quickFilter === 'recent' && !recentExerciseIds.includes(ex.id)) return false;
       if (quickFilter === 'custom' && !ex.isCustom) return false;
@@ -168,7 +173,7 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
       }
       return true;
     });
-  }, [exercises, selectedMuscle, equipmentFilter, quickFilter, favorites, recentExerciseIds, search]);
+  }, [exercises, selectedMuscle, equipmentFilter, difficultyFilter, quickFilter, favorites, recentExerciseIds, search]);
 
   const countByMuscle = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -183,9 +188,14 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
       {/* Top Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-black text-white tracking-tight">
-            Guia de Exercícios
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-black text-white tracking-tight">
+              Guia de Exercícios
+            </h1>
+            <span className="px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] font-black text-orange-400">
+              {exercises.length}
+            </span>
+          </div>
           <p className="text-xs text-neutral-400">
             {isTrainerMode
               ? `Habilite exercícios para ${activeStudentName} ou veja a execução`
@@ -256,6 +266,27 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
             }`}
           >
             {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Difficulty Filter Chips */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <span className="text-[10px] font-black uppercase tracking-wider text-neutral-500 shrink-0 mr-1">
+          Nível:
+        </span>
+        {(['Todos', 'Iniciante', 'Intermediário', 'Avançado'] as const).map((lvl) => (
+          <button
+            key={lvl}
+            type="button"
+            onClick={() => setDifficultyFilter(lvl)}
+            className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+              difficultyFilter === lvl
+                ? 'bg-orange-500 border-orange-500 text-black'
+                : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-white'
+            }`}
+          >
+            {lvl}
           </button>
         ))}
       </div>
@@ -578,9 +609,10 @@ export const ExercisesTab: React.FC<ExercisesTabProps> = ({
               type="button"
               onClick={() => {
                 setSelectedMuscle(null);
-                setSearch('');
                 setEquipmentFilter('Todos');
+                setDifficultyFilter('Todos');
                 setQuickFilter('all');
+                setSearch('');
               }}
               className="inline-flex items-center gap-1 text-xs font-bold text-orange-400 hover:text-orange-300"
             >

@@ -24,6 +24,7 @@ import {
   Exercise,
   MuscleGroup,
   Student,
+  StudentWorkoutSplit,
   WeekdayKey,
   WeeklySchedule,
   WorkoutDay,
@@ -35,6 +36,7 @@ import { MUSCLE_GROUPS } from '../data/exercises';
 import { NATIONAL_GYM_PRESETS, NationalPresetLetter } from '../data/nationalPresets';
 import { EditStudentModal } from './EditUserModal';
 import { AnamnesisModal } from './AnamnesisModal';
+import { AiWorkoutModal } from './AiWorkoutModal';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface TrainerTabProps {
@@ -74,6 +76,11 @@ interface TrainerTabProps {
     studentId: string,
     presetKey: NationalPresetLetter | 'ABC'
   ) => void;
+  onApplyGeneratedPlan?: (
+    studentId: string,
+    splits: StudentWorkoutSplit[],
+    weeklySchedule: WeeklySchedule
+  ) => void;
   onApplyPresetToStudent: (
     studentId: string,
     title: string,
@@ -108,6 +115,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   onClearWorkouts,
   onRemoveExerciseFromSplit,
   onApplyPresetSplits,
+  onApplyGeneratedPlan,
   onApplyPresetToStudent,
   onStartStudentWorkout,
   onInspectExercise,
@@ -115,6 +123,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [showNewStudent, setShowNewStudent] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [showAnamnesis, setShowAnamnesis] = useState(false);
+  const [showAiGenerator, setShowAiGenerator] = useState(false);
   const [showNewSplit, setShowNewSplit] = useState(false);
   const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
@@ -447,6 +456,35 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
           <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-300">
             <span className="font-bold text-orange-400">Obs. do Aluno: </span>
             {activeStudent.notes}
+          </div>
+        )}
+
+        {/* AI Smart Workout Generator Banner (100% Free) */}
+        {onApplyGeneratedPlan && (
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-500/15 via-neutral-900 to-neutral-900 border border-orange-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-black text-white flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-orange-400 shrink-0" />
+                  Gerador IA de Treinos + Ciclo Semanal
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black text-emerald-400">
+                  Grátis • {exercises.length} exercícios
+                </span>
+              </div>
+              <p className="text-[11px] text-neutral-300 leading-snug">
+                Lê objetivo, lesões/anamnese e PSE pós-treino de{' '}
+                <strong className="text-white">{activeStudent.name.split(' ')[0]}</strong> e monta a divisão completa em 1 clique.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAiGenerator(true)}
+              className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black flex items-center justify-center gap-1.5 shrink-0 shadow-lg shadow-orange-500/20"
+            >
+              <Sparkles className="w-4 h-4" />
+              Gerar com IA
+            </button>
           </div>
         )}
 
@@ -1432,6 +1470,22 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             </div>
           </form>
         </div>
+      )}
+
+      {showAiGenerator && activeStudent && onApplyGeneratedPlan && (
+        <AiWorkoutModal
+          student={activeStudent}
+          exercises={exercises}
+          studentSessions={studentSessions}
+          onApplyPlan={(splits, weeklySchedule) => {
+            onApplyGeneratedPlan(activeStudent.id, splits, weeklySchedule);
+            setPresetAppliedMsg(
+              `Treino IA (${splits.map((s) => s.label).join('/')}) + Ciclo Semanal aplicado!`
+            );
+            setTimeout(() => setPresetAppliedMsg(null), 3500);
+          }}
+          onClose={() => setShowAiGenerator(false)}
+        />
       )}
 
       {showAnamnesis && activeStudent && onSaveAnamnesis && (

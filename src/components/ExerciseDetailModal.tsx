@@ -16,8 +16,15 @@ import {
   TrendingUp,
   History,
   BookOpen,
+  ExternalLink,
+  ShieldAlert,
 } from 'lucide-react';
 import { AnatomyGender, CustomAnatomyModels, Exercise, LoggedSet } from '../types';
+import {
+  getExerciseInjuryCautions,
+  getFreeExerciseVideoUrl,
+  INJURY_AREA_LABELS,
+} from '../data/expandedExercises';
 import { uploadExerciseMediaToCloud } from '../lib/supabase';
 import { ExerciseAnimation } from './ExerciseAnimation';
 import { MuscleAvatar } from './MuscleAvatar';
@@ -271,6 +278,34 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   showControls
                 />
               )}
+
+              {/* Free YouTube Demonstration Lookup (Zero Hosting Cost) */}
+              <div className="flex flex-col gap-2">
+                <a
+                  href={getFreeExerciseVideoUrl(exercise)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs font-bold text-red-300 flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Ver vídeo demonstrativo no YouTube (Grátis)
+                  <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                </a>
+
+                {(() => {
+                  const cautions = getExerciseInjuryCautions(exercise);
+                  if (cautions.length === 0) return null;
+                  return (
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-2 text-[11px] text-amber-200">
+                      <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>
+                        <strong>Cuidados articulares:</strong> adaptar em caso de lesão em{' '}
+                        {cautions.map((c) => INJURY_AREA_LABELS[c]).join(', ')}.
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
 
               {/* Trainer Upload Real Machine Photo/Video Button */}
               {isTrainerMode && (

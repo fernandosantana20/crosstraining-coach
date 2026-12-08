@@ -461,6 +461,7 @@ export default function App() {
               onClearWorkouts={store.clearStudentWorkouts}
               onRemoveExerciseFromSplit={store.removeExerciseFromSplit}
               onApplyPresetSplits={store.applyPresetSplitsToStudent}
+              onApplyGeneratedPlan={store.applyGeneratedPlanToStudent}
               onApplyPresetToStudent={store.applyPlanToStudent}
               onStartStudentWorkout={(student, day) =>
                 setRunningWorkout({

@@ -616,7 +616,23 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
         },
         students,
         activeStudentId: parsed.activeStudentId || students[0].id,
-        exercises: parsed.exercises?.length ? parsed.exercises : INITIAL_EXERCISES,
+        exercises: (() => {
+          if (!parsed.exercises?.length) return INITIAL_EXERCISES;
+          const byId = new Map(parsed.exercises.map((e: Exercise) => [e.id, e]));
+          const mergedBuiltIn = INITIAL_EXERCISES.map((ex) => {
+            const saved = byId.get(ex.id);
+            return saved
+              ? {
+                  ...ex,
+                  customMediaUrl: saved.customMediaUrl,
+                  customMediaType: saved.customMediaType,
+                }
+              : ex;
+          });
+          const builtInIds = new Set(INITIAL_EXERCISES.map((e) => e.id));
+          const customOnly = parsed.exercises.filter((e: Exercise) => !builtInIds.has(e.id));
+          return [...mergedBuiltIn, ...customOnly];
+        })(),
         plans: parsed.plans?.length ? parsed.plans : INITIAL_PLANS,
         recentExerciseIds: parsed.recentExerciseIds || base.recentExerciseIds,
       };
@@ -2003,6 +2019,35 @@ export function useAppStore() {
     [syncStudentToCloud]
   );
 
+  const applyGeneratedPlanToStudent = useCallback(
+    (
+      studentId: string,
+      splits: StudentWorkoutSplit[],
+      weeklySchedule: WeeklySchedule
+    ) => {
+      if (!splits.length) return;
+      const first = splits[0];
+      setState((prev) => {
+        const nextStudents = prev.students.map((s) => {
+          if (s.id !== studentId) return s;
+          return {
+            ...s,
+            workoutSplits: splits,
+            activeSplitId: first.id,
+            customWorkoutTitle: `Treino ${first.label} — ${first.title}`,
+            enabledExercises: first.exercises,
+            weeklySchedule,
+            workoutUpdatedAtISO: new Date().toISOString(),
+          };
+        });
+        const updated = nextStudents.find((s) => s.id === studentId);
+        if (updated) syncStudentToCloud(updated);
+        return { ...prev, students: nextStudents };
+      });
+    },
+    [syncStudentToCloud]
+  );
+
   const addBodyAssessment = useCallback(
     (studentId: string, assessment: Omit<BodyAssessment, 'id' | 'bmi'>) => {
       const heightM = Math.max(1.0, assessment.heightCm / 100);
@@ -2663,6 +2708,7 @@ export function useAppStore() {
     clearStudentWorkouts,
     removeExerciseFromSplit,
     applyPresetSplitsToStudent,
+    applyGeneratedPlanToStudent,
     addBodyAssessment,
     deleteBodyAssessment,
     saveStudentAnamnesis,

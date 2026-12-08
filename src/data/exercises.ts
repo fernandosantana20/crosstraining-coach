@@ -1,4 +1,5 @@
 import { Exercise, MuscleGroup } from '../types';
+import { EXPANDED_EXERCISES } from './expandedExercises';
 
 export const MUSCLE_GROUPS: { id: MuscleGroup; label: string; subtitle: string }[] = [
   { id: 'Peito', label: 'Peito', subtitle: 'Peitoral maior e menor' },
@@ -1197,5 +1198,6 @@ export const INITIAL_EXERCISES: Exercise[] = [
     defaultReps: 15,
     defaultRestSeconds: 45,
     defaultWeightKg: 30
-  }
+  },
+  ...EXPANDED_EXERCISES
 ];
