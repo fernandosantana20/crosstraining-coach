@@ -325,6 +325,26 @@ export interface GymClassSession {
   wodDescription?: string;
 }
 
+export type SaaSPlanTier = 'personal' | 'estudio' | 'academia_pro' | 'white_label';
+
+export interface GymTenant {
+  id: string;
+  name: string;
+  city?: string;
+  ownerUsername: string;
+  planTier: SaaSPlanTier;
+  monthlyPriceBRL: number;
+  maxStudents: number;
+  status: 'ativa' | 'trial' | 'standby' | 'suspensa';
+  createdAtISO: string;
+}
+
+export interface SaaSConfig {
+  multiGymEnabled: boolean; // false = Stand-by (single gym mode)
+  activeGymId: string;
+  gyms: GymTenant[];
+}
+
 export interface Student {
   id: string;
   name: string;

@@ -16,13 +16,21 @@ import {
   KeyRound,
   Pencil,
   Eye,
+  Building2,
+  TrendingUp,
+  Copy,
+  Megaphone,
 } from 'lucide-react';
 import {
   AppThemeConfig,
   CustomAnatomyModels,
+  GymTenant,
+  SaaSConfig,
+  SaaSPlanTier,
   Student,
   TrainerAccount,
 } from '../types';
+import { formatBRL } from '../utils/billing';
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
@@ -63,9 +71,56 @@ interface DeveloperTabProps {
   onUpdateCustomAnatomy: (slot: keyof CustomAnatomyModels, url: string | undefined) => void;
   onResetTheme: () => void;
   onPreviewStudent?: (studentId: string) => void;
+  saasConfig: SaaSConfig;
+  onToggleMultiGym: (enabled: boolean) => void;
+  onAddGymTenant: (tenant: Omit<GymTenant, 'id' | 'createdAtISO'>) => void;
+  onUpdateGymTenantStatus: (gymId: string, status: GymTenant['status']) => void;
+  onDeleteGymTenant: (gymId: string) => void;
 }
 
-type DevSection = 'users' | 'visual' | 'anatomy';
+type DevSection = 'users' | 'visual' | 'anatomy' | 'saas';
+
+const SAAS_TIERS: {
+  id: SaaSPlanTier;
+  name: string;
+  priceBRL: number;
+  maxStudents: number;
+  subtitle: string;
+  pitch: string;
+}[] = [
+  {
+    id: 'personal',
+    name: 'Personal Trainer',
+    priceBRL: 29.9,
+    maxStudents: 999,
+    subtitle: 'Alunos ilimitados • 1 treinador',
+    pitch: 'Mais barato que MFIT (R$ 39,90) com 3D + Avaliação + PIX',
+  },
+  {
+    id: 'estudio',
+    name: 'Estúdio / Box',
+    priceBRL: 89.9,
+    maxStudents: 80,
+    subtitle: 'Até 80 alunos • até 3 treinadores',
+    pitch: 'Abaixo de R$ 100 — decisão rápida para estúdios e boxes',
+  },
+  {
+    id: 'academia_pro',
+    name: 'Academia Pro',
+    priceBRL: 149.9,
+    maxStudents: 200,
+    subtitle: 'Até 200 alunos • treinadores ilimitados',
+    pitch: 'Metade do preço da Tecnofit, com Aulas/WOD + Financeiro',
+  },
+  {
+    id: 'white_label',
+    name: 'White-Label (Marca Própria)',
+    priceBRL: 249.9,
+    maxStudents: 400,
+    subtitle: 'Até 400 alunos • logo, cores e domínio próprios',
+    pitch: 'Concorrente cobra R$ 789/ano só pela marca própria',
+  },
+];
 
 const PALETTE_PRESETS = [
   { name: 'Preto & Laranja (Padrão)', accent: '#FF6B00', bg: '#000000', surface: '#0A0A0A' },
@@ -113,6 +168,11 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onUpdateCustomAnatomy,
   onResetTheme,
   onPreviewStudent,
+  saasConfig,
+  onToggleMultiGym,
+  onAddGymTenant,
+  onUpdateGymTenantStatus,
+  onDeleteGymTenant,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
   const [devUserEdit, setDevUserEdit] = useState(devUsername);
@@ -157,6 +217,41 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
 
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [editingTrainer, setEditingTrainer] = useState<TrainerAccount | null>(null);
+
+  // SaaS Multi-Gym (Stand-by) & Simulator state
+  const [newGymName, setNewGymName] = useState('');
+  const [newGymCity, setNewGymCity] = useState('');
+  const [newGymOwner, setNewGymOwner] = useState('');
+  const [newGymTier, setNewGymTier] = useState<SaaSPlanTier>('academia_pro');
+  const [simGyms, setSimGyms] = useState(10);
+  const [simTicket, setSimTicket] = useState(149.9);
+  const [simInfra, setSimInfra] = useState<'vps' | 'supabase_pro'>('supabase_pro');
+  const [copiedPitch, setCopiedPitch] = useState(false);
+
+  const handleCreateGymTenant = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGymName.trim()) return;
+    const tier = SAAS_TIERS.find((t) => t.id === newGymTier) || SAAS_TIERS[2];
+    onAddGymTenant({
+      name: newGymName.trim(),
+      city: newGymCity.trim() || undefined,
+      ownerUsername:
+        newGymOwner.trim().toLowerCase() ||
+        newGymName
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+          .slice(0, 12) ||
+        'gestor',
+      planTier: tier.id,
+      monthlyPriceBRL: tier.priceBRL,
+      maxStudents: tier.maxStudents,
+      status: saasConfig.multiGymEnabled ? 'trial' : 'standby',
+    });
+    setNewGymName('');
+    setNewGymCity('');
+    setNewGymOwner('');
+  };
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -282,11 +377,12 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
       </div>
 
       {/* Sub-Navigation */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
         {[
           { id: 'users' as DevSection, label: 'Usuários', icon: Users },
-          { id: 'visual' as DevSection, label: 'Visual & Logo', icon: Palette },
-          { id: 'anatomy' as DevSection, label: 'Anatomia 3D', icon: ImageIcon },
+          { id: 'visual' as DevSection, label: 'Visual', icon: Palette },
+          { id: 'anatomy' as DevSection, label: '3D', icon: ImageIcon },
+          { id: 'saas' as DevSection, label: 'SaaS', icon: Building2 },
         ].map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
@@ -295,11 +391,11 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
               key={item.id}
               type="button"
               onClick={() => setSection(item.id)}
-              className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors ${
+              className={`py-2 rounded-xl text-[10px] font-black flex items-center justify-center gap-1 transition-colors ${
                 active ? 'bg-orange-500 text-black' : 'text-neutral-400 hover:text-white'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               {item.label}
             </button>
           );
@@ -1082,6 +1178,303 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
       )}
 
       {/* Mini Image Editor Modal */}
+      {/* ================= SECTION 4: SAAS MULTI-GYM (STAND-BY), PRICING & SALES PLAYBOOK ================= */}
+      {section === 'saas' && (() => {
+        const activeGyms = saasConfig.gyms.filter((g) => g.status === 'ativa');
+        const currentMrr = activeGyms.reduce((acc, g) => acc + g.monthlyPriceBRL, 0);
+        const totalCapacity = saasConfig.gyms.reduce((acc, g) => acc + g.maxStudents, 0);
+        const infraCost = simInfra === 'vps' ? 50 : 145;
+        const simRevenue = simGyms * simTicket;
+        const simNetProfit = Math.max(0, simRevenue - infraCost);
+
+        const salesScript = `Olá! Tudo bem? Desenvolvi um aplicativo completo para academias e boxes de CrossTraining com a SUA marca (logo e cores próprias), anatomia 3D + GIFs dos exercícios, ficha A/B/C com ciclo semanal automático, avaliação física Antes x Depois, agenda de aulas/WOD, anamnese PAR-Q e cobrança PIX recorrente sem taxa.\n\nEstamos liberando condições especiais de lançamento com 14 dias grátis para teste (planos a partir de R$ 89,90/mês). Posso te mandar o link para você testar no seu celular em 2 minutos?`;
+
+        return (
+          <div className="space-y-4">
+            {/* Multi-Gym Mode Toggle (Stand-by vs Active) */}
+            <div className="p-4 rounded-3xl bg-neutral-950 border border-orange-500/40 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                      saasConfig.multiGymEnabled
+                        ? 'bg-orange-500 text-black'
+                        : 'bg-neutral-900 text-neutral-300 border border-neutral-700'
+                    }`}
+                  >
+                    {saasConfig.multiGymEnabled ? 'MULTI-ACADEMIA ATIVO' : 'MODO STAND-BY (ACADEMIA ÚNICA)'}
+                  </span>
+                  <h2 className="text-sm font-black text-white mt-1.5 flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-orange-500" />
+                    Estrutura Multi-Academia (SaaS)
+                  </h2>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
+                    Coluna <span className="font-mono text-orange-400">gym_id</span> já criada no Supabase. Deixe em <strong>Stand-by</strong> enquanto opera 1 academia ou ative quando vender para várias redes.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleMultiGym(!saasConfig.multiGymEnabled)}
+                  className={`px-3 py-1.5 rounded-xl text-[10px] font-black shrink-0 transition-colors ${
+                    saasConfig.multiGymEnabled
+                      ? 'bg-neutral-900 text-white border border-neutral-700'
+                      : 'bg-orange-500 text-black'
+                  }`}
+                >
+                  {saasConfig.multiGymEnabled ? 'Colocar Stand-by' : 'Ativar Multi-Gym'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-2xl bg-black border border-neutral-900">
+                  <p className="text-[9px] uppercase font-bold text-neutral-500">Academias</p>
+                  <p className="text-sm font-black text-white mt-0.5">{saasConfig.gyms.length}</p>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-black border border-neutral-900">
+                  <p className="text-[9px] uppercase font-bold text-neutral-500">MRR Ativo</p>
+                  <p className="text-sm font-black text-orange-400 mt-0.5">
+                    {formatBRL(currentMrr)}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-black border border-neutral-900">
+                  <p className="text-[9px] uppercase font-bold text-neutral-500">Cap. Alunos</p>
+                  <p className="text-sm font-black text-white mt-0.5">{totalCapacity}</p>
+                </div>
+              </div>
+
+              {/* Register New Client Gym (Stand-by / Active) */}
+              <form onSubmit={handleCreateGymTenant} className="space-y-2 pt-2 border-t border-neutral-900">
+                <p className="text-[10px] font-black uppercase tracking-wider text-orange-400">
+                  Pré-cadastrar Nova Academia Cliente
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newGymName}
+                    onChange={(e) => setNewGymName(e.target.value)}
+                    placeholder="Nome da Academia / Box"
+                    className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                  <input
+                    type="text"
+                    value={newGymCity}
+                    onChange={(e) => setNewGymCity(e.target.value)}
+                    placeholder="Cidade (opcional)"
+                    className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newGymTier}
+                    onChange={(e) => setNewGymTier(e.target.value as SaaSPlanTier)}
+                    className="px-2.5 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white"
+                  >
+                    {SAAS_TIERS.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({formatBRL(t.priceBRL)})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    autoCapitalize="none"
+                    value={newGymOwner}
+                    onChange={(e) => setNewGymOwner(e.target.value)}
+                    placeholder="Login do Gestor"
+                    className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black"
+                >
+                  Adicionar Academia ({saasConfig.multiGymEnabled ? 'Trial' : 'Stand-by'})
+                </button>
+              </form>
+
+              {/* Registered Gyms List */}
+              <div className="space-y-2 pt-1">
+                {saasConfig.gyms.map((g) => (
+                  <div
+                    key={g.id}
+                    className="p-2.5 rounded-xl bg-black border border-neutral-800 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-white truncate">{g.name}</p>
+                      <p className="text-[10px] text-neutral-400 truncate">
+                        {formatBRL(g.monthlyPriceBRL)}/mês • até {g.maxStudents} alunos • login:{' '}
+                        <span className="font-mono text-orange-400">{g.ownerUsername}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <select
+                        value={g.status}
+                        onChange={(e) =>
+                          onUpdateGymTenantStatus(g.id, e.target.value as GymTenant['status'])
+                        }
+                        className="px-2 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-[10px] font-bold text-white"
+                      >
+                        <option value="ativa">Ativa</option>
+                        <option value="trial">Trial</option>
+                        <option value="standby">Stand-by</option>
+                        <option value="suspensa">Suspensa</option>
+                      </select>
+                      {g.id !== 'default' && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteGymTenant(g.id)}
+                          className="p-1 text-neutral-500 hover:text-red-400"
+                          title="Remover academia"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Commercial Pricing Table */}
+            <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+                  <TrendingUp className="w-4 h-4" />
+                  Tabela Comercial Recomendada (Mercado BR)
+                </h3>
+                <p className="text-[10px] text-neutral-400 mt-0.5">
+                  Valores competitivos abaixo de Tecnofit (R$ 149–840) e MFIT (R$ 39,90) com margem líquida &gt; 88%.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {SAAS_TIERS.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-1"
+                  >
+                    <p className="text-xs font-black text-white">{tier.name}</p>
+                    <p className="text-base font-black text-orange-400">
+                      {formatBRL(tier.priceBRL)}
+                      <span className="text-[10px] text-neutral-500 font-bold">/mês</span>
+                    </p>
+                    <p className="text-[10px] text-neutral-300 font-bold">{tier.subtitle}</p>
+                    <p className="text-[10px] text-neutral-500 leading-snug">{tier.pitch}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-neutral-400 bg-black border border-neutral-900 rounded-xl p-2.5">
+                <strong className="text-white">Taxa de Implantação sugerida:</strong> R$ 150 a R$ 290 (pagamento único) — ou <strong>grátis</strong> fechando o plano anual!
+              </p>
+            </div>
+
+            {/* Net Profit Simulator */}
+            <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+              <h3 className="text-xs font-black uppercase tracking-wider text-orange-400">
+                Simulador de Lucro Mensal
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400 block mb-1">
+                    Qtd. Academias: <strong className="text-white">{simGyms}</strong>
+                  </label>
+                  <input
+                    type="range"
+                    min={1}
+                    max={30}
+                    value={simGyms}
+                    onChange={(e) => setSimGyms(Number(e.target.value))}
+                    className="w-full accent-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400 block mb-1">
+                    Ticket Médio (R$)
+                  </label>
+                  <input
+                    type="number"
+                    step="10"
+                    min="29"
+                    value={simTicket}
+                    onChange={(e) => setSimTicket(Number(e.target.value) || 0)}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs font-bold text-white"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSimInfra('supabase_pro')}
+                  className={`flex-1 py-1.5 rounded-xl text-[10px] font-black border ${
+                    simInfra === 'supabase_pro'
+                      ? 'bg-orange-500 text-black border-orange-400'
+                      : 'bg-black text-neutral-400 border-neutral-800'
+                  }`}
+                >
+                  Cloudflare + Supabase Pro (~R$ 145)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimInfra('vps')}
+                  className={`flex-1 py-1.5 rounded-xl text-[10px] font-black border ${
+                    simInfra === 'vps'
+                      ? 'bg-orange-500 text-black border-orange-400'
+                      : 'bg-black text-neutral-400 border-neutral-800'
+                  }`}
+                >
+                  Cloudflare + VPS (~R$ 50)
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-xl bg-black border border-neutral-900">
+                  <p className="text-[9px] uppercase text-neutral-500 font-bold">Bruto</p>
+                  <p className="text-xs font-black text-white">{formatBRL(simRevenue)}</p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-black border border-neutral-900">
+                  <p className="text-[9px] uppercase text-neutral-500 font-bold">Servidor</p>
+                  <p className="text-xs font-black text-neutral-400">-{formatBRL(infraCost)}</p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-orange-500/15 border border-orange-500/40">
+                  <p className="text-[9px] uppercase text-orange-400 font-bold">Lucro Líq.</p>
+                  <p className="text-xs font-black text-white">{formatBRL(simNetProfit)}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Sales Playbook & WhatsApp Pitch */}
+            <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3">
+              <h3 className="text-xs font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+                <Megaphone className="w-4 h-4" />
+                Dicas de Venda & Script de Abordagem
+              </h3>
+              <ul className="space-y-1.5 text-[11px] text-neutral-300 leading-relaxed">
+                <li>
+                  <strong className="text-white">1. Demonstração ao vivo em 60s:</strong> troque a cor e o nome no Dev Studio na frente do dono da academia — ver o app com a marca dele fecha a venda na hora.
+                </li>
+                <li>
+                  <strong className="text-white">2. Oferta para as 5 primeiras academias:</strong> 14 dias grátis + isenção da taxa de implantação em troca de depoimento.
+                </li>
+                <li>
+                  <strong className="text-white">3. Argumento PIX sem taxa:</strong> o sistema já gera QR Code PIX recorrente por ciclo (Semanal a Anual) sem cobrar % por boleto/PIX.
+                </li>
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(salesScript).catch(() => {});
+                  setCopiedPitch(true);
+                  setTimeout(() => setCopiedPitch(false), 2500);
+                }}
+                className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black flex items-center justify-center gap-1.5"
+              >
+                {copiedPitch ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedPitch ? 'Script Copiado para WhatsApp!' : 'Copiar Script de Venda (WhatsApp)'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {editorConfig && (
         <ImageEditorModal
           title={editorConfig.title}

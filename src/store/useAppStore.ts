@@ -9,6 +9,7 @@ import {
   CustomAnatomyModels,
   Exercise,
   GymClassSession,
+  GymTenant,
   InjuryRecord,
   LoggedSet,
   MembershipPlan,
@@ -16,6 +17,7 @@ import {
   MuscleGroup,
   PaymentMethod,
   PixConfig,
+  SaaSConfig,
   Student,
   StudentMembership,
   StudentWorkoutSplit,
@@ -297,6 +299,24 @@ const DEFAULT_PIX_CONFIG: PixConfig = {
   merchantCity: 'SAO PAULO',
 };
 
+const DEFAULT_SAAS_CONFIG: SaaSConfig = {
+  multiGymEnabled: false, // Stand-by mode (single gym active by default)
+  activeGymId: 'default',
+  gyms: [
+    {
+      id: 'default',
+      name: 'CrossTraining Academia (Principal)',
+      city: 'São Paulo',
+      ownerUsername: 'gestor',
+      planTier: 'white_label',
+      monthlyPriceBRL: 249.9,
+      maxStudents: 400,
+      status: 'ativa',
+      createdAtISO: new Date().toISOString(),
+    },
+  ],
+};
+
 const DEFAULT_GYM_CLASSES: GymClassSession[] = [
   {
     id: 'cls-wod-07',
@@ -502,6 +522,7 @@ interface PersistedState {
   membershipPlans: MembershipPlan[];
   pixConfig: PixConfig;
   gymClasses: GymClassSession[];
+  saasConfig: SaaSConfig;
 }
 
 function loadInitialState(): { state: PersistedState; importedBanner: string | null } {
@@ -531,6 +552,7 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
     membershipPlans: DEFAULT_MEMBERSHIP_PLANS,
     pixConfig: DEFAULT_PIX_CONFIG,
     gymClasses: DEFAULT_GYM_CLASSES,
+    saasConfig: DEFAULT_SAAS_CONFIG,
   };
 
   try {
@@ -569,6 +591,10 @@ function loadInitialState(): { state: PersistedState; importedBanner: string | n
           Array.isArray(parsed.gymClasses) && parsed.gymClasses.length > 0
             ? parsed.gymClasses
             : DEFAULT_GYM_CLASSES,
+        saasConfig:
+          parsed.saasConfig && Array.isArray(parsed.saasConfig.gyms) && parsed.saasConfig.gyms.length > 0
+            ? parsed.saasConfig
+            : DEFAULT_SAAS_CONFIG,
         ownerUsername: parsed.ownerUsername || 'gestor',
         ownerPassword: parsed.ownerPassword || '123456',
         devUsername: parsed.devUsername || 'dev',
@@ -661,6 +687,7 @@ export function useAppStore() {
       membershipPlans: MembershipPlan[];
       pixConfig: PixConfig;
       gymClasses?: GymClassSession[];
+      saasConfig?: SaaSConfig;
     }) => {
       if (!supabase) return;
       const sb = supabase;
@@ -679,6 +706,7 @@ export function useAppStore() {
             membership_plans: payload.membershipPlans,
             pix_config: payload.pixConfig,
             ...(payload.gymClasses ? { gym_classes: payload.gymClasses } : {}),
+            ...(payload.saasConfig ? { saas_config: payload.saasConfig } : {}),
             updated_at: new Date().toISOString(),
           })
           .then(({ error }) => {
@@ -834,6 +862,7 @@ export function useAppStore() {
             membership_plans?: MembershipPlan[];
             pix_config?: Partial<PixConfig>;
             gym_classes?: GymClassSession[];
+            saas_config?: SaaSConfig;
           } | null;
 
           const nextTheme: AppThemeConfig =
@@ -866,6 +895,13 @@ export function useAppStore() {
               ? cloudSettings.gym_classes
               : prev.gymClasses;
 
+          const nextSaaS: SaaSConfig =
+            cloudSettings?.saas_config &&
+            Array.isArray(cloudSettings.saas_config.gyms) &&
+            cloudSettings.saas_config.gyms.length > 0
+              ? cloudSettings.saas_config
+              : prev.saasConfig;
+
           return {
             ...prev,
             trainers: cloudTrainers.length ? cloudTrainers : prev.trainers,
@@ -878,6 +914,7 @@ export function useAppStore() {
             membershipPlans: nextPlans,
             pixConfig: nextPix,
             gymClasses: nextClasses,
+            saasConfig: nextSaaS,
           };
         });
 
@@ -2194,6 +2231,89 @@ export function useAppStore() {
     [state.gymClasses, syncAppSettingsToCloud]
   );
 
+  const toggleMultiGymMode = useCallback(
+    (enabled: boolean) => {
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = { ...prev.saasConfig, multiGymEnabled: enabled };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const addGymTenant = useCallback(
+    (tenant: Omit<GymTenant, 'id' | 'createdAtISO'>) => {
+      const created: GymTenant = {
+        ...tenant,
+        id: `gym-${Date.now()}`,
+        createdAtISO: new Date().toISOString(),
+      };
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: [...prev.saasConfig.gyms, created],
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const updateGymTenantStatus = useCallback(
+    (gymId: string, status: GymTenant['status']) => {
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: prev.saasConfig.gyms.map((g) => (g.id === gymId ? { ...g, status } : g)),
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const deleteGymTenant = useCallback(
+    (gymId: string) => {
+      if (gymId === 'default') return;
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: prev.saasConfig.gyms.filter((g) => g.id !== gymId),
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
   const registerCheckIn = useCallback(
     (studentId: string, method: 'app' | 'qr' = 'app'): { ok: boolean; message: string } => {
       const student = state.students.find((s) => s.id === studentId);
@@ -2638,6 +2758,10 @@ export function useAppStore() {
     addGymClass,
     deleteGymClass,
     toggleStudentClassBooking,
+    toggleMultiGymMode,
+    addGymTenant,
+    updateGymTenantStatus,
+    deleteGymTenant,
     registerCheckIn,
     updateStudentAvatar,
     updateTheme,

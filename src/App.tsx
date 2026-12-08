@@ -382,6 +382,11 @@ export default function App() {
               onUpdateCustomAnatomy={store.updateCustomAnatomy}
               onResetTheme={store.resetTheme}
               onPreviewStudent={handleEnterStudentPreview}
+              saasConfig={store.saasConfig}
+              onToggleMultiGym={store.toggleMultiGymMode}
+              onAddGymTenant={store.addGymTenant}
+              onUpdateGymTenantStatus={store.updateGymTenantStatus}
+              onDeleteGymTenant={store.deleteGymTenant}
             />
           )}
 
