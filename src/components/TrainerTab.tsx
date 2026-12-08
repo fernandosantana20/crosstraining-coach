@@ -30,6 +30,7 @@ import {
   WorkoutPlan,
 } from '../types';
 import { MUSCLE_GROUPS } from '../data/exercises';
+import { NATIONAL_GYM_PRESETS, NationalPresetLetter } from '../data/nationalPresets';
 import { EditStudentModal } from './EditUserModal';
 import { AnamnesisModal } from './AnamnesisModal';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
@@ -68,13 +69,7 @@ interface TrainerTabProps {
   onRemoveExerciseFromSplit?: (studentId: string, splitId: string, exerciseId: string) => void;
   onApplyPresetSplits?: (
     studentId: string,
-    presetKey:
-      | 'abc-hipertrofia'
-      | 'abc-gluteos'
-      | 'ab-iniciante'
-      | 'split-a'
-      | 'split-b'
-      | 'split-c'
+    presetKey: NationalPresetLetter | 'ABC'
   ) => void;
   onApplyPresetToStudent: (
     studentId: string,
@@ -120,6 +115,8 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
   const [showWeeklyCycle, setShowWeeklyCycle] = useState(false);
+  const [previewPresetLetter, setPreviewPresetLetter] = useState<NationalPresetLetter | null>(null);
+  const [presetAppliedMsg, setPresetAppliedMsg] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const WEEKDAYS: { key: WeekdayKey; short: string; label: string }[] = [
@@ -449,66 +446,132 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
           </div>
         )}
 
-        {/* Quick Presets (Treino A / B / C / Kit Completo) */}
-        {onApplyPresetSplits && (
-          <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-orange-400 flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                Aplicar Treino Pré-Setado (1 Clique)
-              </span>
+        {/* National Gym Presets (A / B / C / D / E) with Instant Live Preview */}
+        {onApplyPresetSplits && (() => {
+          const previewPreset = previewPresetLetter
+            ? NATIONAL_GYM_PRESETS.find((p) => p.letter === previewPresetLetter) || null
+            : null;
+          return (
+            <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-orange-400 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  Fichas Prontas (Padrão Nacional)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyPresetSplits(activeStudent.id, 'ABC');
+                    setPreviewPresetLetter(null);
+                    setPresetAppliedMsg('Divisão completa A + B + C aplicada!');
+                    setTimeout(() => setPresetAppliedMsg(null), 2800);
+                  }}
+                  className="text-[10px] font-black text-orange-400 hover:underline shrink-0"
+                >
+                  Aplicar A+B+C juntos
+                </button>
+              </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {NATIONAL_GYM_PRESETS.map((preset) => {
+                  const isSelected = previewPresetLetter === preset.letter;
+                  return (
+                    <button
+                      key={preset.letter}
+                      type="button"
+                      onClick={() =>
+                        setPreviewPresetLetter((curr) =>
+                          curr === preset.letter ? null : preset.letter
+                        )
+                      }
+                      className={`py-2 px-1 rounded-xl border text-center transition-all ${
+                        isSelected
+                          ? 'bg-orange-500 text-black border-orange-400 shadow-md shadow-orange-500/20'
+                          : 'bg-neutral-950 text-white border-neutral-800 hover:border-orange-500/50'
+                      }`}
+                    >
+                      <p className="text-sm font-black leading-none">{preset.letter}</p>
+                      <p
+                        className={`text-[8px] font-bold mt-1 truncate ${
+                          isSelected ? 'text-black/80' : 'text-neutral-400'
+                        }`}
+                      >
+                        {preset.shortTag}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {presetAppliedMsg && (
+                <p className="text-[11px] font-black text-orange-400 bg-orange-500/15 border border-orange-500/30 rounded-xl px-2.5 py-1.5 text-center">
+                  {presetAppliedMsg}
+                </p>
+              )}
+
+              {previewPreset ? (
+                <div className="p-3 rounded-xl bg-neutral-950 border border-orange-500/40 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-black text-white">
+                        Treino {previewPreset.letter} — {previewPreset.title}
+                      </p>
+                      <p className="text-[10px] text-neutral-400">{previewPreset.focus}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPresetLetter(null)}
+                      className="p-1 rounded-lg text-neutral-500 hover:text-white"
+                      aria-label="Fechar prévia"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-1">
+                    {previewPreset.exercises.map((item, idx) => {
+                      const ex = exerciseMap.get(item.exerciseId);
+                      if (!ex) return null;
+                      return (
+                        <div
+                          key={item.exerciseId}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black border border-neutral-900 text-[11px]"
+                        >
+                          <span className="font-bold text-white truncate">
+                            {idx + 1}. {ex.name}
+                          </span>
+                          <span className="text-[10px] font-black text-orange-400 shrink-0">
+                            {item.sets}x{item.reps}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApplyPresetSplits(activeStudent.id, previewPreset.letter);
+                      setPresetAppliedMsg(
+                        `Treino ${previewPreset.letter} (${previewPreset.title}) aplicado em ${activeStudent.name}!`
+                      );
+                      setPreviewPresetLetter(null);
+                      setTimeout(() => setPresetAppliedMsg(null), 3000);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4 stroke-[3]" />
+                    Aplicar Treino {previewPreset.letter} em {activeStudent.name.split(' ')[0]}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[10px] text-neutral-500 text-center">
+                  Toque em <strong>A, B, C, D ou E</strong> para ver a ficha completa antes de aplicar
+                </p>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onApplyPresetSplits(activeStudent.id, 'split-a')}
-                className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-white transition-colors"
-                title="Peito, Ombros & Tríceps"
-              >
-                + Treino A
-              </button>
-              <button
-                type="button"
-                onClick={() => onApplyPresetSplits(activeStudent.id, 'split-b')}
-                className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-white transition-colors"
-                title="Costas & Bíceps"
-              >
-                + Treino B
-              </button>
-              <button
-                type="button"
-                onClick={() => onApplyPresetSplits(activeStudent.id, 'split-c')}
-                className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-white transition-colors"
-                title="Pernas, Glúteos & Panturrilha"
-              >
-                + Treino C
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onApplyPresetSplits(activeStudent.id, 'abc-hipertrofia')}
-                className="py-1.5 px-2 rounded-xl bg-orange-500/15 hover:bg-orange-500 hover:text-black border border-orange-500/40 text-[10px] font-black text-orange-300 transition-colors"
-              >
-                Kit ABC Hipert.
-              </button>
-              <button
-                type="button"
-                onClick={() => onApplyPresetSplits(activeStudent.id, 'abc-gluteos')}
-                className="py-1.5 px-2 rounded-xl bg-orange-500/15 hover:bg-orange-500 hover:text-black border border-orange-500/40 text-[10px] font-black text-orange-300 transition-colors"
-              >
-                Kit ABC Glúteos
-              </button>
-              <button
-                type="button"
-                onClick={() => onApplyPresetSplits(activeStudent.id, 'ab-iniciante')}
-                className="py-1.5 px-2 rounded-xl bg-orange-500/15 hover:bg-orange-500 hover:text-black border border-orange-500/40 text-[10px] font-black text-orange-300 transition-colors"
-              >
-                Kit AB Iniciante
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Workout Splits (Treino A / B / C / D / E) + View All & Clear */}
         {onSelectSplit && onAddSplit && (

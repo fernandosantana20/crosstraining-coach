@@ -30,6 +30,7 @@ import {
 } from '../types';
 import { INITIAL_EXERCISES } from '../data/exercises';
 import { INITIAL_PLANS, INITIAL_SESSIONS } from '../data/plans';
+import { NATIONAL_GYM_PRESETS, NationalPresetLetter } from '../data/nationalPresets';
 import { parseSharedStudentFromUrl } from '../utils/shareWorkout';
 import {
   DEFAULT_MEMBERSHIP_PLANS,
@@ -1942,145 +1943,49 @@ export function useAppStore() {
   const applyPresetSplitsToStudent = useCallback(
     (
       studentId: string,
-      presetKey:
-        | 'abc-hipertrofia'
-        | 'abc-gluteos'
-        | 'ab-iniciante'
-        | 'split-a'
-        | 'split-b'
-        | 'split-c'
+      presetKey: NationalPresetLetter | 'ABC'
     ) => {
       const ts = Date.now();
-      const splitA: StudentWorkoutSplit = {
-        id: `split-${ts}-a`,
-        label: 'A',
-        title: 'Peito, Ombros & Tríceps',
-        exercises: [
-          { exerciseId: 'supino-reto-barra', sets: 4, reps: 10, restSeconds: 90, targetWeightKg: 40 },
-          { exerciseId: 'supino-inclinado-halteres', sets: 3, reps: 10, restSeconds: 75, targetWeightKg: 16 },
-          { exerciseId: 'peck-deck-voador', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 35 },
-          { exerciseId: 'desenvolvimento-halteres', sets: 3, reps: 10, restSeconds: 75, targetWeightKg: 12 },
-          { exerciseId: 'triceps-pulley-corda', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 20 },
-        ],
-      };
-      const splitB: StudentWorkoutSplit = {
-        id: `split-${ts}-b`,
-        label: 'B',
-        title: 'Costas & Bíceps',
-        exercises: [
-          { exerciseId: 'puxada-alta-frente', sets: 4, reps: 10, restSeconds: 75, targetWeightKg: 40 },
-          { exerciseId: 'remada-baixa-triangulo', sets: 4, reps: 10, restSeconds: 75, targetWeightKg: 35 },
-          { exerciseId: 'remada-curvada-barra', sets: 3, reps: 10, restSeconds: 90, targetWeightKg: 30 },
-          { exerciseId: 'rosca-direta-barra', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 20 },
-          { exerciseId: 'rosca-martelo-halteres', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 10 },
-        ],
-      };
-      const splitC: StudentWorkoutSplit = {
-        id: `split-${ts}-c`,
-        label: 'C',
-        title: 'Pernas, Glúteos & Panturrilha',
-        exercises: [
-          { exerciseId: 'agachamento-livre-barra', sets: 4, reps: 10, restSeconds: 90, targetWeightKg: 50 },
-          { exerciseId: 'leg-press-45', sets: 4, reps: 12, restSeconds: 90, targetWeightKg: 120 },
-          { exerciseId: 'elevacao-pelvica-barra', sets: 4, reps: 12, restSeconds: 75, targetWeightKg: 60 },
-          { exerciseId: 'gluteo-coice-polia', sets: 3, reps: 15, restSeconds: 60, targetWeightKg: 15 },
-          { exerciseId: 'mesa-flexora', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 30 },
-          { exerciseId: 'panturrilha-em-pe-maquina', sets: 4, reps: 15, restSeconds: 45, targetWeightKg: 40 },
-        ],
-      };
-
-      const kits: Record<string, StudentWorkoutSplit[]> = {
-        'abc-hipertrofia': [splitA, splitB, splitC],
-        'abc-gluteos': [
-          {
-            id: `split-${ts}-ga`,
-            label: 'A',
-            title: 'Glúteos & Posteriores',
-            exercises: [
-              { exerciseId: 'elevacao-pelvica-barra', sets: 4, reps: 12, restSeconds: 75, targetWeightKg: 70 },
-              { exerciseId: 'gluteo-coice-polia', sets: 3, reps: 15, restSeconds: 60, targetWeightKg: 15 },
-              { exerciseId: 'cadeira-abdutora', sets: 4, reps: 15, restSeconds: 45, targetWeightKg: 45 },
-              { exerciseId: 'mesa-flexora', sets: 4, reps: 12, restSeconds: 60, targetWeightKg: 30 },
-            ],
-          },
-          {
-            id: `split-${ts}-gb`,
-            label: 'B',
-            title: 'Superiores Completo',
-            exercises: [
-              { exerciseId: 'puxada-alta-frente', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 30 },
-              { exerciseId: 'remada-baixa-triangulo', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
-              { exerciseId: 'desenvolvimento-halteres', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 8 },
-              { exerciseId: 'triceps-pulley-corda', sets: 3, reps: 12, restSeconds: 45, targetWeightKg: 15 },
-            ],
-          },
-          {
-            id: `split-${ts}-gc`,
-            label: 'C',
-            title: 'Quadríceps & Panturrilha',
-            exercises: [
-              { exerciseId: 'agachamento-livre-barra', sets: 4, reps: 10, restSeconds: 90, targetWeightKg: 40 },
-              { exerciseId: 'leg-press-45', sets: 4, reps: 12, restSeconds: 90, targetWeightKg: 100 },
-              { exerciseId: 'cadeira-extensora', sets: 4, reps: 12, restSeconds: 60, targetWeightKg: 35 },
-              { exerciseId: 'panturrilha-em-pe-maquina', sets: 4, reps: 15, restSeconds: 45, targetWeightKg: 35 },
-            ],
-          },
-        ],
-        'ab-iniciante': [
-          {
-            id: `split-${ts}-ia`,
-            label: 'A',
-            title: 'Superiores Guiado',
-            exercises: [
-              { exerciseId: 'peck-deck-voador', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
-              { exerciseId: 'puxada-alta-frente', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 30 },
-              { exerciseId: 'remada-baixa-triangulo', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
-              { exerciseId: 'rosca-scott-maquina', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 15 },
-            ],
-          },
-          {
-            id: `split-${ts}-ib`,
-            label: 'B',
-            title: 'Inferiores Guiado',
-            exercises: [
-              { exerciseId: 'leg-press-45', sets: 3, reps: 12, restSeconds: 75, targetWeightKg: 80 },
-              { exerciseId: 'cadeira-extensora', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 30 },
-              { exerciseId: 'mesa-flexora', sets: 3, reps: 12, restSeconds: 60, targetWeightKg: 25 },
-              { exerciseId: 'cadeira-abdutora', sets: 3, reps: 15, restSeconds: 45, targetWeightKg: 35 },
-            ],
-          },
-        ],
+      const buildSplit = (letter: NationalPresetLetter): StudentWorkoutSplit => {
+        const tpl =
+          NATIONAL_GYM_PRESETS.find((p) => p.letter === letter) || NATIONAL_GYM_PRESETS[0];
+        return {
+          id: `split-${ts}-${tpl.letter.toLowerCase()}`,
+          label: tpl.letter,
+          title: tpl.title,
+          exercises: tpl.exercises.map((e) => ({ ...e })),
+        };
       };
 
       setState((prev) => {
         const nextStudents = prev.students.map((s) => {
           if (s.id !== studentId) return s;
 
-          if (presetKey === 'split-a' || presetKey === 'split-b' || presetKey === 'split-c') {
-            const chosen =
-              presetKey === 'split-a' ? splitA : presetKey === 'split-b' ? splitB : splitC;
-            const existing = s.workoutSplits || [];
-            const filtered = existing.filter((sp) => sp.label !== chosen.label);
-            const nextSplits = [...filtered, chosen].sort((a, b) =>
-              a.label.localeCompare(b.label)
-            );
+          if (presetKey === 'ABC') {
+            const kitSplits = [buildSplit('A'), buildSplit('B'), buildSplit('C')];
+            const first = kitSplits[0];
             return {
               ...s,
-              workoutSplits: nextSplits,
-              activeSplitId: chosen.id,
-              customWorkoutTitle: `Treino ${chosen.label} — ${chosen.title}`,
-              enabledExercises: chosen.exercises,
+              workoutSplits: kitSplits,
+              activeSplitId: first.id,
+              customWorkoutTitle: `Treino ${first.label} — ${first.title}`,
+              enabledExercises: first.exercises,
+              workoutUpdatedAtISO: new Date().toISOString(),
             };
           }
 
-          const kitSplits = kits[presetKey] || [splitA, splitB, splitC];
-          const first = kitSplits[0];
+          const chosen = buildSplit(presetKey);
+          const existing = s.workoutSplits || [];
+          const filtered = existing.filter((sp) => sp.label !== chosen.label);
+          const nextSplits = [...filtered, chosen].sort((a, b) =>
+            a.label.localeCompare(b.label)
+          );
           return {
             ...s,
-            workoutSplits: kitSplits,
-            activeSplitId: first.id,
-            customWorkoutTitle: `Treino ${first.label} — ${first.title}`,
-            enabledExercises: first.exercises,
+            workoutSplits: nextSplits,
+            activeSplitId: chosen.id,
+            customWorkoutTitle: `Treino ${chosen.label} — ${chosen.title}`,
+            enabledExercises: chosen.exercises,
             workoutUpdatedAtISO: new Date().toISOString(),
           };
         });
