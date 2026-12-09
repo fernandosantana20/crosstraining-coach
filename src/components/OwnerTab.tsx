@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   UserPlus,
@@ -259,6 +259,28 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   const [pixKeyInput, setPixKeyInput] = useState(pixConfig.pixKey);
   const [pixCityInput, setPixCityInput] = useState(pixConfig.merchantCity);
   const [pixSaved, setPixSaved] = useState(false);
+  const [asaasStatus, setAsaasStatus] = useState<{
+    configured: boolean;
+    environment?: string;
+    webhookProtected?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/payments/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.configured === 'boolean') {
+          setAsaasStatus(data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAsaasStatus({ configured: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const todayCheckInsCount = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -659,6 +681,51 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               {pixSaved ? 'Chave PIX Salva!' : 'Salvar Chave PIX para Cobranças'}
             </button>
           </form>
+
+          {/* Asaas Automatic Billing Gateway Status Card */}
+          <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5 text-orange-400" />
+                Gateway Asaas (Baixa Automática)
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  asaasStatus?.configured
+                    ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
+                    : 'bg-amber-500/15 border border-amber-500/30 text-amber-300'
+                }`}
+              >
+                {asaasStatus?.configured
+                  ? `Conectado (${asaasStatus.environment === 'sandbox' ? 'Sandbox' : 'Produção'})`
+                  : 'PIX Nativo Ativo • Aguardando Chave'}
+              </span>
+            </div>
+            {asaasStatus?.configured ? (
+              <p className="text-[11px] text-neutral-300">
+                Cobranças automáticas via API Asaas ativas. Webhook:{' '}
+                <code className="text-orange-400">/api/payments/webhook</code>
+                {asaasStatus.webhookProtected ? ' (token validado).' : '.'}
+              </p>
+            ) : (
+              <div className="space-y-1.5 text-[11px] text-neutral-400">
+                <p>
+                  As rotas <code className="text-neutral-200">/api/payments/create-charge</code> e{' '}
+                  <code className="text-neutral-200">/api/payments/webhook</code> já estão prontas. Para ativar baixa automática:
+                </p>
+                <div className="p-2.5 rounded-xl bg-black border border-neutral-800 font-mono text-[10px] text-neutral-300 space-y-0.5">
+                  <div>1. Vercel → Settings → Environment Variables:</div>
+                  <div className="text-orange-400">ASAAS_API_KEY=&lt;sua-chave-asaas&gt;</div>
+                  <div className="text-orange-400">ASAAS_SANDBOX=false</div>
+                  <div className="text-orange-400">ASAAS_WEBHOOK_TOKEN=&lt;token-secreto&gt;</div>
+                  <div className="pt-1 text-neutral-400">
+                    2. No painel Asaas, aponte o webhook para{' '}
+                    <span className="text-white">/api/payments/webhook</span>.
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* 6 Membership Plans Catalog */}
           <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3">

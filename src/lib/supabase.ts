@@ -5,10 +5,34 @@ const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ||
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ||
   import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) as string | undefined;
 
+const ACTIVE_GYM_STORAGE_KEY = 'ct_active_gym_id';
+
+export function getActiveGymId(): string {
+  try {
+    return localStorage.getItem(ACTIVE_GYM_STORAGE_KEY) || 'gym-default';
+  } catch {
+    return 'gym-default';
+  }
+}
+
+export function setActiveGymId(gymId: string): void {
+  try {
+    localStorage.setItem(ACTIVE_GYM_STORAGE_KEY, gymId || 'gym-default');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const isCloudEnabled = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase: SupabaseClient | null = isCloudEnabled
-  ? createClient(supabaseUrl!, supabaseAnonKey!)
+  ? createClient(supabaseUrl!, supabaseAnonKey!, {
+      global: {
+        headers: {
+          'x-gym-id': getActiveGymId(),
+        },
+      },
+    })
   : null;
 
 /**

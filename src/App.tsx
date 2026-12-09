@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Dumbbell,
   ClipboardList,
@@ -18,18 +18,49 @@ import { AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePasswordScreen } from './components/ChangePasswordScreen';
-import { DeveloperTab } from './components/DeveloperTab';
-import { OwnerTab } from './components/OwnerTab';
-import { TrainerTab } from './components/TrainerTab';
-import { ExercisesTab } from './components/ExercisesTab';
-import { WorkoutsTab } from './components/WorkoutsTab';
-import { ProgressTab } from './components/ProgressTab';
-import { ProfileTab } from './components/ProfileTab';
-import { ExerciseDetailModal } from './components/ExerciseDetailModal';
-import { ActiveWorkout } from './components/ActiveWorkout';
-import { CreateExerciseModal } from './components/CreateExerciseModal';
-import { ShareStudentModal } from './components/ShareStudentModal';
 import { InstallPwaButton } from './components/InstallPwaButton';
+
+// Code-split heavy role tabs & modals so mobile users only download what their role uses
+const DeveloperTab = lazy(() =>
+  import('./components/DeveloperTab').then((m) => ({ default: m.DeveloperTab }))
+);
+const OwnerTab = lazy(() =>
+  import('./components/OwnerTab').then((m) => ({ default: m.OwnerTab }))
+);
+const TrainerTab = lazy(() =>
+  import('./components/TrainerTab').then((m) => ({ default: m.TrainerTab }))
+);
+const ExercisesTab = lazy(() =>
+  import('./components/ExercisesTab').then((m) => ({ default: m.ExercisesTab }))
+);
+const WorkoutsTab = lazy(() =>
+  import('./components/WorkoutsTab').then((m) => ({ default: m.WorkoutsTab }))
+);
+const ProgressTab = lazy(() =>
+  import('./components/ProgressTab').then((m) => ({ default: m.ProgressTab }))
+);
+const ProfileTab = lazy(() =>
+  import('./components/ProfileTab').then((m) => ({ default: m.ProfileTab }))
+);
+const ExerciseDetailModal = lazy(() =>
+  import('./components/ExerciseDetailModal').then((m) => ({ default: m.ExerciseDetailModal }))
+);
+const ActiveWorkout = lazy(() =>
+  import('./components/ActiveWorkout').then((m) => ({ default: m.ActiveWorkout }))
+);
+const CreateExerciseModal = lazy(() =>
+  import('./components/CreateExerciseModal').then((m) => ({ default: m.CreateExerciseModal }))
+);
+const ShareStudentModal = lazy(() =>
+  import('./components/ShareStudentModal').then((m) => ({ default: m.ShareStudentModal }))
+);
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="py-16 flex flex-col items-center justify-center gap-2 text-neutral-400">
+    <div className="w-7 h-7 rounded-full border-2 border-orange-500 border-t-transparent animate-spin" />
+    <span className="text-xs font-bold">Carregando módulo...</span>
+  </div>
+);
 
 export default function App() {
   const store = useAppStore();
@@ -351,6 +382,7 @@ export default function App() {
 
         {/* Main Active Tab Content */}
         <main className="flex-1 px-3 sm:px-4 md:px-6 pt-4 min-w-0">
+          <Suspense fallback={<TabLoadingFallback />}>
           {activeTab === 'dev' && isDevMode && (
             <DeveloperTab
               trainers={store.trainers}
@@ -608,6 +640,7 @@ export default function App() {
               onLogout={store.logout}
             />
           )}
+          </Suspense>
         </main>
 
         {/* Bottom Navigation Bar (Responsive for Mobile & Tablet + iOS Safe Area) */}
@@ -640,6 +673,7 @@ export default function App() {
         </nav>
 
         {/* Exercise Detail Modal */}
+        <Suspense fallback={null}>
         {selectedExercise && (
           <ExerciseDetailModal
             exercise={selectedExercise}
@@ -706,6 +740,7 @@ export default function App() {
             onCancel={() => setRunningWorkout(null)}
           />
         )}
+          </Suspense>
       </div>
     </div>
   );
