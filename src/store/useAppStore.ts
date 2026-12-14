@@ -277,9 +277,9 @@ const INITIAL_STUDENTS: Student[] = [
 const DEFAULT_THEME: AppThemeConfig = {
   appName: 'CrossTraining Coach',
   appLogoUrl: undefined,
-  accentColor: '#FF6B00',
-  backgroundColor: '#000000',
-  surfaceColor: '#0A0A0A',
+  accentColor: '#FF6B00',      // 10% Cor de Impacto (Energia & CTAs)
+  backgroundColor: '#050507',  // 60% Cor Principal (Obsidiana Profundo)
+  surfaceColor: '#111115',     // 30% Cor Secundária (Carbono Estrutural)
   fontFamily: 'Inter',
   layoutDensity: 'normal',
   cardRadius: 'rounded',

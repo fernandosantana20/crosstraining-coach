@@ -36,6 +36,10 @@ import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { LoginStudioPanel } from './LoginStudioPanel';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
+import {
+  evaluate603010Contrast,
+  generate603010FromImpact,
+} from '../utils/brandColor603010';
 
 interface DeveloperTabProps {
   trainers: TrainerAccount[];
@@ -1008,10 +1012,95 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
               </button>
             </div>
 
+            {/* 60-30-10 Brand Proportion Visualizer & Contrast Meter */}
+            {(() => {
+              const metrics = evaluate603010Contrast(
+                theme.backgroundColor,
+                theme.surfaceColor,
+                theme.accentColor
+              );
+              return (
+                <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-white">
+                      Regra 60-30-10 (Identidade Multimarca)
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black ${
+                        metrics.grade === 'Ajustar'
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                          : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                      }`}
+                    >
+                      Contraste {metrics.impactRatio}:1 ({metrics.grade})
+                    </span>
+                  </div>
+
+                  {/* Exact 60% / 30% / 10% visual bar */}
+                  <div className="h-5 w-full rounded-xl overflow-hidden flex border border-white/15 shadow-inner">
+                    <button
+                      type="button"
+                      onClick={() => setColorTarget('backgroundColor')}
+                      style={{ width: '60%', backgroundColor: theme.backgroundColor }}
+                      className="h-full flex items-center justify-center text-[9px] font-black text-white/80 hover:brightness-125 transition"
+                      title="60% Cor Principal (Fundo)"
+                    >
+                      60% Principal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setColorTarget('surfaceColor')}
+                      style={{ width: '30%', backgroundColor: theme.surfaceColor }}
+                      className="h-full flex items-center justify-center text-[9px] font-black text-white/85 border-x border-white/10 hover:brightness-125 transition"
+                      title="30% Cor Secundária (Cards e Estrutura)"
+                    >
+                      30% Sec.
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setColorTarget('accentColor')}
+                      style={{ width: '10%', backgroundColor: theme.accentColor }}
+                      className="h-full flex items-center justify-center text-[9px] font-black text-black hover:brightness-110 transition"
+                      title="10% Cor de Impacto (CTAs e Ação)"
+                    >
+                      10%
+                    </button>
+                  </div>
+
+                  {/* 1-click Auto-Harmonize 60-30-10 from current 10% Impact color */}
+                  <div className="space-y-1">
+                    <p className="text-[10px] text-neutral-400">
+                      Harmonizar 60% + 30% automaticamente a partir da cor de impacto (10%):
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: 'dark_pro' as const, label: 'Dark Pro' },
+                        { id: 'editorial_deep' as const, label: 'Editorial Deep' },
+                        { id: 'graphite_clean' as const, label: 'Grafite Neutro' },
+                      ].map((mood) => (
+                        <button
+                          key={mood.id}
+                          type="button"
+                          onClick={() =>
+                            onUpdateTheme(
+                              generate603010FromImpact(theme.accentColor, mood.id)
+                            )
+                          }
+                          className="py-1.5 px-2 rounded-xl bg-neutral-950 hover:bg-orange-500 hover:text-black border border-neutral-800 text-[10px] font-black text-neutral-200 transition-colors"
+                        >
+                          {mood.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* 14 Curated Multi-Gym Presets */}
             <div className="space-y-1.5">
               <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                14 Temas Prontos para Academias
+                14 Identidades Prontas (60 / 30 / 10)
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {PALETTE_PRESETS.map((p) => {
@@ -1035,10 +1124,11 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                           : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
                       }`}
                     >
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/25 shrink-0"
-                        style={{ backgroundColor: p.accent }}
-                      />
+                      <span className="w-7 h-3 rounded-full overflow-hidden flex border border-white/25 shrink-0">
+                        <span style={{ width: '60%', backgroundColor: p.bg }} />
+                        <span style={{ width: '30%', backgroundColor: p.surface }} />
+                        <span style={{ width: '10%', backgroundColor: p.accent }} />
+                      </span>
                       {p.name}
                     </button>
                   );
@@ -1060,9 +1150,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    ['accentColor', 'Destaque'],
-                    ['backgroundColor', 'Fundo'],
-                    ['surfaceColor', 'Cards'],
+                    ['backgroundColor', '60% Principal'],
+                    ['surfaceColor', '30% Secundária'],
+                    ['accentColor', '10% Impacto'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
