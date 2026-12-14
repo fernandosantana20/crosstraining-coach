@@ -194,6 +194,64 @@ export interface CustomAnatomyModels {
   femaleBack?: string;
 }
 
+export type LoginMaskType =
+  | 'none'
+  | 'lowercase'
+  | 'uppercase'
+  | 'cpf'
+  | 'phone'
+  | 'numbers'
+  | 'email'
+  | 'custom';
+
+export interface LoginFieldConfig {
+  id: string;
+  role: 'username' | 'password' | 'custom';
+  visible: boolean;
+  label: string;
+  placeholder: string;
+  required: boolean;
+  showIcon: boolean;
+  mask: LoginMaskType;
+  customMaskPattern?: string;
+  maxLength?: number;
+}
+
+export interface LoginScreenConfig {
+  variant: 'centered' | 'split' | 'fullscreen' | 'glass';
+  alignment: 'center' | 'left';
+  cardMaxWidth: 'sm' | 'md' | 'lg';
+  cardRadius: 'none' | 'md' | 'xl' | '3xl';
+  cardOpacity: number; // 40..100
+  inputStyle: 'filled' | 'outlined' | 'underline';
+  showInstallButton: boolean;
+  showCloudBadge: boolean;
+  bgType: 'theme' | 'solid' | 'gradient' | 'image';
+  bgColor1: string;
+  bgColor2: string;
+  bgImageUrl?: string;
+  bgOverlayOpacity: number; // 0..90
+  bgBlurPx: number; // 0..20
+  showLogo: boolean;
+  logoSize: 'sm' | 'md' | 'lg';
+  logoShape: 'rounded' | 'circle' | 'square';
+  showAppName: boolean;
+  showGymName: boolean;
+  showCardTitle: boolean;
+  cardTitle: string;
+  showCardSubtitle: boolean;
+  cardSubtitle: string;
+  showFooterText: boolean;
+  footerText: string;
+  whatsappSupportPhone?: string;
+  submitText: string;
+  submitShowArrow: boolean;
+  submitBgColor?: string;
+  submitTextColor?: string;
+  submitRadius: 'md' | 'xl' | '2xl' | 'full';
+  fields: LoginFieldConfig[];
+}
+
 export interface AppThemeConfig {
   appName: string;
   appLogoUrl?: string;
@@ -204,6 +262,7 @@ export interface AppThemeConfig {
   layoutDensity: 'compact' | 'normal' | 'spacious';
   cardRadius: 'sharp' | 'rounded' | 'pill';
   customAnatomy: CustomAnatomyModels;
+  loginConfig?: LoginScreenConfig;
 }
 
 export type BillingCycle =

@@ -1104,9 +1104,14 @@ export function useAppStore() {
       }
 
       // 3. Trainer account (sees ONLY students assigned to them!)
-      const matchedTrainer = state.trainers.find(
-        (t) => t.username.toLowerCase() === u && verifyPasswordSync(p, t.password)
-      );
+      const uDigits = u.replace(/\D/g, '');
+      const matchedTrainer = state.trainers.find((t) => {
+        const tCpfDigits = (t.cpf || '').replace(/\D/g, '');
+        const userMatch =
+          t.username.toLowerCase() === u ||
+          (uDigits.length === 11 && tCpfDigits === uDigits);
+        return userMatch && verifyPasswordSync(p, t.password);
+      });
       if (matchedTrainer) {
         const assigned = state.students.filter((s) => s.trainerId === matchedTrainer.id);
         setState((prev) => ({
@@ -1123,9 +1128,13 @@ export function useAppStore() {
       }
 
       // 4. Student account (sees ONLY their own workout, progress & profile!)
-      const matchedStudent = state.students.find(
-        (s) => s.username.toLowerCase() === u && verifyPasswordSync(p, s.password)
-      );
+      const matchedStudent = state.students.find((s) => {
+        const sCpfDigits = (s.cpf || '').replace(/\D/g, '');
+        const userMatch =
+          s.username.toLowerCase() === u ||
+          (uDigits.length === 11 && sCpfDigits === uDigits);
+        return userMatch && verifyPasswordSync(p, s.password);
+      });
       if (matchedStudent) {
         setState((prev) => ({
           ...prev,

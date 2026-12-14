@@ -34,6 +34,7 @@ import { formatBRL } from '../utils/billing';
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
+import { LoginStudioPanel } from './LoginStudioPanel';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface DeveloperTabProps {
@@ -78,7 +79,7 @@ interface DeveloperTabProps {
   onDeleteGymTenant: (gymId: string) => void;
 }
 
-type DevSection = 'users' | 'visual' | 'anatomy' | 'saas';
+type DevSection = 'users' | 'visual' | 'login' | 'anatomy' | 'saas';
 
 const SAAS_TIERS: {
   id: SaaSPlanTier;
@@ -427,10 +428,11 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
       </div>
 
       {/* Sub-Navigation */}
-      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+      <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
         {[
           { id: 'users' as DevSection, label: 'Usuários', icon: Users },
           { id: 'visual' as DevSection, label: 'Visual', icon: Palette },
+          { id: 'login' as DevSection, label: 'Login', icon: Lock },
           { id: 'anatomy' as DevSection, label: '3D', icon: ImageIcon },
           { id: 'saas' as DevSection, label: 'SaaS', icon: Building2 },
         ].map((item) => {
@@ -451,6 +453,15 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
           );
         })}
       </div>
+
+      {/* ================= SECTION: LOGIN STUDIO ================= */}
+      {section === 'login' && (
+        <LoginStudioPanel
+          theme={theme}
+          gymName={gymName}
+          onUpdateTheme={onUpdateTheme}
+        />
+      )}
 
       {/* ================= SECTION 1: USERS (TRAINERS & STUDENTS) ================= */}
       {section === 'users' && (
