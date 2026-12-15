@@ -19,6 +19,7 @@ import {
   Building2,
   TrendingUp,
   Copy,
+  ExternalLink,
   Megaphone,
   ShieldCheck,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ import {
   evaluate603010Contrast,
   generate603010FromImpact,
 } from '../utils/brandColor603010';
+import { buildGymShareUrl } from '../lib/supabase';
 
 interface DeveloperTabProps {
   trainers: TrainerAccount[];
@@ -295,6 +297,17 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   const [simTicket, setSimTicket] = useState(149.9);
   const [simInfra, setSimInfra] = useState<'vps' | 'supabase_pro'>('supabase_pro');
   const [copiedPitch, setCopiedPitch] = useState(false);
+  const [copiedGymId, setCopiedGymId] = useState<string | null>(null);
+
+  const handleCopyGymLink = (gymId: string) => {
+    const tenantId = gymId === 'default' ? 'gym-default' : gymId;
+    const url = buildGymShareUrl(tenantId);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    setCopiedGymId(gymId);
+    setTimeout(() => setCopiedGymId(null), 2200);
+  };
 
   // Interactive Variable Color Studio state
   const [colorTarget, setColorTarget] = useState<'accentColor' | 'backgroundColor' | 'surfaceColor'>('accentColor');
@@ -1595,44 +1608,83 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
 
               {/* Registered Gyms List */}
               <div className="space-y-2 pt-1">
-                {saasConfig.gyms.map((g) => (
-                  <div
-                    key={g.id}
-                    className="p-2.5 rounded-xl bg-black border border-neutral-800 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-black text-white truncate">{g.name}</p>
-                      <p className="text-[10px] text-neutral-400 truncate">
-                        {formatBRL(g.monthlyPriceBRL)}/mês • até {g.maxStudents} alunos • login:{' '}
-                        <span className="font-mono text-orange-400">{g.ownerUsername}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <select
-                        value={g.status}
-                        onChange={(e) =>
-                          onUpdateGymTenantStatus(g.id, e.target.value as GymTenant['status'])
-                        }
-                        className="px-2 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-[10px] font-bold text-white"
-                      >
-                        <option value="ativa">Ativa</option>
-                        <option value="trial">Trial</option>
-                        <option value="standby">Stand-by</option>
-                        <option value="suspensa">Suspensa</option>
-                      </select>
-                      {g.id !== 'default' && (
+                {saasConfig.gyms.map((g) => {
+                  const tenantId = g.id === 'default' ? 'gym-default' : g.id;
+                  const shareUrl = buildGymShareUrl(tenantId);
+                  return (
+                    <div
+                      key={g.id}
+                      className="p-2.5 rounded-xl bg-black border border-neutral-800 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-white truncate">{g.name}</p>
+                          <p className="text-[10px] text-neutral-400 truncate">
+                            {formatBRL(g.monthlyPriceBRL)}/mês • até {g.maxStudents} alunos • login:{' '}
+                            <span className="font-mono text-orange-400">{g.ownerUsername}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <select
+                            value={g.status}
+                            onChange={(e) =>
+                              onUpdateGymTenantStatus(g.id, e.target.value as GymTenant['status'])
+                            }
+                            className="px-2 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-[10px] font-bold text-white"
+                          >
+                            <option value="ativa">Ativa</option>
+                            <option value="trial">Trial</option>
+                            <option value="standby">Stand-by</option>
+                            <option value="suspensa">Suspensa</option>
+                          </select>
+                          {g.id !== 'default' && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteGymTenant(g.id)}
+                              className="p-1 text-neutral-500 hover:text-red-400"
+                              title="Remover academia"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-neutral-900">
+                        <div className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-[10px] font-mono text-neutral-400 truncate">
+                          {shareUrl}
+                        </div>
                         <button
                           type="button"
-                          onClick={() => onDeleteGymTenant(g.id)}
-                          className="p-1 text-neutral-500 hover:text-red-400"
-                          title="Remover academia"
+                          onClick={() => handleCopyGymLink(g.id)}
+                          className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[10px] font-black text-white flex items-center gap-1 shrink-0"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {copiedGymId === g.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" />
+                              Copiado
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3 text-orange-400" />
+                              Copiar Link
+                            </>
+                          )}
                         </button>
-                      )}
+                        <a
+                          href={shareUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-[10px] font-black text-orange-400 flex items-center gap-1 shrink-0"
+                          title="Abrir ambiente isolado desta academia"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Abrir
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

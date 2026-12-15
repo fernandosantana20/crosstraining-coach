@@ -45,9 +45,18 @@ import {
 } from '../utils/billing';
 import { hashPasswordSync, verifyPasswordSync } from '../utils/security';
 import { findBySameCPF } from '../utils/cpf';
-import { isCloudEnabled, supabase } from '../lib/supabase';
+import {
+  getActiveGymId,
+  getGymSettingsRowId,
+  isCloudEnabled,
+  supabase,
+} from '../lib/supabase';
 
-const STORAGE_KEY = 'crosstraining_coach_v5_auth';
+const ACTIVE_GYM_ID = getActiveGymId();
+const STORAGE_KEY =
+  ACTIVE_GYM_ID === 'gym-default'
+    ? 'crosstraining_coach_v5_auth'
+    : `crosstraining_coach_v5_auth_${ACTIVE_GYM_ID}`;
 
 export type CloudStatus = 'local' | 'connecting' | 'synced' | 'error';
 
@@ -368,6 +377,7 @@ const DEFAULT_GYM_CLASSES: GymClassSession[] = [
 function trainerToRow(t: TrainerAccount) {
   return {
     id: t.id,
+    gym_id: getActiveGymId(),
     name: t.name,
     username: t.username.toLowerCase(),
     password: t.password,
@@ -401,6 +411,7 @@ function rowToTrainer(row: Record<string, unknown>): TrainerAccount {
 function studentToRow(s: Student) {
   return {
     id: s.id,
+    gym_id: getActiveGymId(),
     name: s.name,
     username: s.username.toLowerCase(),
     password: s.password,
@@ -491,6 +502,7 @@ function rowToStudent(row: Record<string, unknown>): Student {
 function sessionToRow(s: WorkoutSession) {
   return {
     id: s.id,
+    gym_id: getActiveGymId(),
     student_id: s.studentId,
     date_iso: s.dateISO,
     plan_name: s.planName,
@@ -737,7 +749,8 @@ export function useAppStore() {
         lastLocalWriteRef.current['app_settings'] = Date.now();
         sb.from('app_settings')
           .upsert({
-            id: 'default',
+            id: getGymSettingsRowId(),
+            gym_id: getActiveGymId(),
             theme: payload.theme,
             profile: payload.profile,
             membership_plans: payload.membershipPlans,
@@ -888,7 +901,7 @@ export function useAppStore() {
           sb.from('trainers').select('*').order('updated_at', { ascending: false }),
           sb.from('workout_sessions').select('*').order('date_iso', { ascending: false }),
           sb.from('exercise_overrides').select('*'),
-          sb.from('app_settings').select('*').eq('id', 'default').maybeSingle(),
+          sb.from('app_settings').select('*').eq('id', getGymSettingsRowId()).maybeSingle(),
         ]);
 
         if (cancelled) return;
@@ -1102,6 +1115,7 @@ export function useAppStore() {
             return;
           }
           const row = payload.new as {
+            id?: string;
             theme?: Partial<AppThemeConfig>;
             profile?: Partial<UserProfile>;
             membership_plans?: MembershipPlan[];
@@ -1109,6 +1123,9 @@ export function useAppStore() {
             gym_classes?: GymClassSession[];
             saas_config?: SaaSConfig;
           };
+          if (row.id && row.id !== getGymSettingsRowId()) {
+            return;
+          }
           setState((prev) => ({
             ...prev,
             theme:
@@ -1550,7 +1567,8 @@ export function useAppStore() {
           supabase
             .from('app_settings')
             .upsert({
-              id: 'default',
+              id: getGymSettingsRowId(),
+              gym_id: getActiveGymId(),
               theme: prev.theme,
               profile: prev.profile,
               membership_plans: prev.membershipPlans,
@@ -2902,6 +2920,7 @@ export function useAppStore() {
             .from('exercise_overrides')
             .upsert({
               id: exerciseId,
+              gym_id: getActiveGymId(),
               is_custom: Boolean(target.isCustom),
               payload: target.isCustom
                 ? target
@@ -2933,6 +2952,7 @@ export function useAppStore() {
             .from('exercise_overrides')
             .upsert({
               id: exerciseId,
+              gym_id: getActiveGymId(),
               is_custom: Boolean(target.isCustom),
               payload: target.isCustom
                 ? target
@@ -3023,6 +3043,7 @@ export function useAppStore() {
         .from('exercise_overrides')
         .upsert({
           id: exercise.id,
+          gym_id: getActiveGymId(),
           is_custom: true,
           payload: exercise,
           custom_media_url: exercise.customMediaUrl || null,

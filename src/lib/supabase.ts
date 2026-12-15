@@ -7,11 +7,17 @@ const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ||
 
 const ACTIVE_GYM_STORAGE_KEY = 'ct_active_gym_id';
 
-export function getActiveGymId(): string {
+function resolveGymIdFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
   try {
-    return localStorage.getItem(ACTIVE_GYM_STORAGE_KEY) || 'gym-default';
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get('academia') || params.get('gym') || '').trim();
+    if (!raw) return null;
+    // Allow safe slug / tenant IDs only
+    const clean = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    return clean || null;
   } catch {
-    return 'gym-default';
+    return null;
   }
 }
 
@@ -23,13 +29,48 @@ export function setActiveGymId(gymId: string): void {
   }
 }
 
+export function getActiveGymId(): string {
+  const fromUrl = resolveGymIdFromUrl();
+  if (fromUrl) {
+    setActiveGymId(fromUrl);
+    return fromUrl;
+  }
+  try {
+    return localStorage.getItem(ACTIVE_GYM_STORAGE_KEY) || 'gym-default';
+  } catch {
+    return 'gym-default';
+  }
+}
+
+/**
+ * Returns the app_settings primary key for the active gym.
+ * Keeps 'default' for the primary gym ('gym-default') so existing data is 100% preserved,
+ * and uses the unique gymId for every additional academy tenant.
+ */
+export function getGymSettingsRowId(): string {
+  const gid = getActiveGymId();
+  return gid === 'gym-default' ? 'default' : gid;
+}
+
+/** Generates the exclusive access link for any gym tenant. */
+export function buildGymShareUrl(gymId: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://crosstraining-coach.vercel.app';
+  if (!gymId || gymId === 'gym-default') return origin;
+  return `${origin}/?academia=${encodeURIComponent(gymId)}`;
+}
+
+const initialActiveGymId = getActiveGymId();
+
 export const isCloudEnabled = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase: SupabaseClient | null = isCloudEnabled
   ? createClient(supabaseUrl!, supabaseAnonKey!, {
       global: {
         headers: {
-          'x-gym-id': getActiveGymId(),
+          'x-gym-id': initialActiveGymId,
         },
       },
     })
