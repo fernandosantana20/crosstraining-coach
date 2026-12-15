@@ -41,6 +41,7 @@ import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { AnamnesisModal } from './AnamnesisModal';
 import { AuditLogPanel } from './AuditLogPanel';
+import { AddressWithCepField } from './AddressWithCepField';
 import { generatePixPayload } from '../utils/pix';
 import {
   MembershipModal,
@@ -53,7 +54,7 @@ import {
   getMonthlyEquivalentBRL,
   getPlanById,
 } from '../utils/billing';
-import { formatCPF, isCompleteCPF, formatCNPJ, formatCEP, formatPhoneBR } from '../utils/cpf';
+import { formatCPF, isCompleteCPF, formatCNPJ, formatPhoneBR } from '../utils/cpf';
 
 interface OwnerTabProps {
   ownerName: string;
@@ -1108,20 +1109,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                     className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
                   />
                 </div>
-                <div>
-                  <label className="text-[10px] font-bold text-neutral-400">CEP</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={companyProfile.gymZipCode || ''}
-                    onChange={(e) =>
-                      onUpdateCompanyProfile({ gymZipCode: formatCEP(e.target.value) })
-                    }
-                    placeholder="00000-000"
-                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="text-[10px] font-bold text-neutral-400">Instagram / Site</label>
                   <input
                     type="text"
@@ -1134,17 +1122,13 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-bold text-neutral-400">
-                    Endereço Completo (Rua, Nº, Bairro, Cidade/UF)
-                  </label>
-                  <input
-                    type="text"
-                    value={companyProfile.gymAddress || ''}
-                    onChange={(e) =>
-                      onUpdateCompanyProfile({ gymAddress: e.target.value })
-                    }
-                    placeholder="Ex: Av. Principal, 500 — Centro — São Paulo/SP"
-                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  <AddressWithCepField
+                    compact
+                    cep={companyProfile.gymZipCode || ''}
+                    onChangeCep={(gymZipCode) => onUpdateCompanyProfile({ gymZipCode })}
+                    address={companyProfile.gymAddress || ''}
+                    onChangeAddress={(gymAddress) => onUpdateCompanyProfile({ gymAddress })}
+                    addressLabel="Endereço da Academia (Rua, Nº, Bairro, Cidade/UF)"
                   />
                 </div>
               </div>
@@ -1252,12 +1236,11 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
             className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
           />
         </div>
-        <input
-          type="text"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="Endereço (Rua, nº, Bairro, Cidade)"
-          className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+        <AddressWithCepField
+          compact
+          address={address}
+          onChangeAddress={setAddress}
+          addressLabel="Endereço (Rua, Nº, Bairro, Cidade/UF)"
         />
 
         {/* Login Credentials for the new user */}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pencil, X, Check } from 'lucide-react';
 import { Student, TrainerAccount } from '../types';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
+import { AddressWithCepField } from './AddressWithCepField';
 
 interface EditStudentModalProps {
   student: Student;
@@ -151,16 +152,11 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-bold text-neutral-300">Endereço</label>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Rua, nº, Bairro, Cidade"
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
-            />
-          </div>
+          <AddressWithCepField
+            address={address}
+            onChangeAddress={setAddress}
+            addressLabel="Endereço (Rua, Nº, Bairro, Cidade/UF)"
+          />
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
@@ -422,16 +418,11 @@ export const EditTrainerModal: React.FC<EditTrainerModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-bold text-neutral-300">Endereço</label>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Rua, nº, Bairro, Cidade"
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
-            />
-          </div>
+          <AddressWithCepField
+            address={address}
+            onChangeAddress={setAddress}
+            addressLabel="Endereço (Rua, Nº, Bairro, Cidade/UF)"
+          />
 
           <div>
             <label className="text-xs font-bold text-neutral-300">Usuário (Login)</label>

@@ -37,6 +37,7 @@ import { NATIONAL_GYM_PRESETS, NationalPresetLetter } from '../data/nationalPres
 import { EditStudentModal } from './EditUserModal';
 import { AnamnesisModal } from './AnamnesisModal';
 import { AiWorkoutModal } from './AiWorkoutModal';
+import { AddressWithCepField } from './AddressWithCepField';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
 
 interface TrainerTabProps {
@@ -1406,16 +1407,11 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-neutral-300">Endereço</label>
-                <input
-                  type="text"
-                  value={newAddress}
-                  onChange={(e) => setNewAddress(e.target.value)}
-                  placeholder="Rua, nº, Bairro, Cidade"
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
-                />
-              </div>
+              <AddressWithCepField
+                address={newAddress}
+                onChangeAddress={setNewAddress}
+                addressLabel="Endereço (Rua, Nº, Bairro, Cidade/UF)"
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

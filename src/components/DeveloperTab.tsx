@@ -38,6 +38,7 @@ import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { LoginStudioPanel } from './LoginStudioPanel';
 import { AuditLogPanel } from './AuditLogPanel';
+import { AddressWithCepField } from './AddressWithCepField';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
 import {
   evaluate603010Contrast,
@@ -578,12 +579,11 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                 className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
               />
             </div>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Endereço (Rua, nº, Bairro, Cidade)"
-              className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+            <AddressWithCepField
+              compact
+              address={address}
+              onChangeAddress={setAddress}
+              addressLabel="Endereço (Rua, Nº, Bairro, Cidade/UF)"
             />
 
             <div className="grid grid-cols-2 gap-2.5">

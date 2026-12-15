@@ -28,7 +28,8 @@ import { getStatusBadgeClasses, getStatusLabel } from './MembershipModal';
 import { PixQrModal } from './PixQrModal';
 import { AnamnesisModal } from './AnamnesisModal';
 import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
-import { formatCEP, formatCNPJ, formatPhoneBR } from '../utils/cpf';
+import { formatCNPJ, formatPhoneBR } from '../utils/cpf';
+import { AddressWithCepField } from './AddressWithCepField';
 
 interface ProfileTabProps {
   role: AppRole;
@@ -354,20 +355,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                       className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
                     />
                   </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-neutral-400">CEP</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={profile.gymZipCode || ''}
-                      onChange={(e) =>
-                        onUpdateCompanyProfile({ gymZipCode: formatCEP(e.target.value) })
-                      }
-                      placeholder="00000-000"
-                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
-                    />
-                  </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="text-[11px] font-bold text-neutral-400">
                       Instagram / Site
                     </label>
@@ -382,15 +370,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] font-bold text-neutral-400">
-                      Endereço Completo (Rua, Nº, Bairro, Cidade/UF)
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.gymAddress || ''}
-                      onChange={(e) => onUpdateCompanyProfile({ gymAddress: e.target.value })}
-                      placeholder="Ex: Av. Principal, 500 — Centro — São Paulo/SP"
-                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    <AddressWithCepField
+                      cep={profile.gymZipCode || ''}
+                      onChangeCep={(gymZipCode) => onUpdateCompanyProfile({ gymZipCode })}
+                      address={profile.gymAddress || ''}
+                      onChangeAddress={(gymAddress) => onUpdateCompanyProfile({ gymAddress })}
+                      addressLabel="Endereço da Academia (Rua, Nº, Bairro, Cidade/UF)"
                     />
                   </div>
                 </>
