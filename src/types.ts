@@ -480,6 +480,14 @@ export interface Student {
 export interface UserProfile {
   name: string;
   gymName: string;
+  companyLegalName?: string;
+  cnpj?: string;
+  stateRegistration?: string;
+  gymPhone?: string;
+  gymEmail?: string;
+  gymZipCode?: string;
+  gymAddress?: string;
+  gymInstagram?: string;
   goal: 'Hipertrofia' | 'Força' | 'Emagrecimento' | 'Condicionamento';
   bodyWeightKg: number;
   weeklyGoalDays: number;

@@ -13,6 +13,7 @@ import {
   LogOut,
   Eye,
   ArrowLeft,
+  RefreshCw,
 } from 'lucide-react';
 import { AppTab, Exercise, Student, WorkoutDay, WorkoutSession } from './types';
 import { useAppStore } from './store/useAppStore';
@@ -323,6 +324,38 @@ export default function App() {
             </div>
           </div>
 
+          {/* Standby Sync Update Banner — Appears ONLY when relevant updates exist for this user's role */}
+          {store.pendingUpdate.count > 0 && (
+            <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-black text-emerald-300 flex items-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                  Atualização disponível ({store.pendingUpdate.count})
+                </p>
+                <p className="text-[10px] text-neutral-300 truncate">
+                  {store.pendingUpdate.reasons.join(' • ') ||
+                    'Novos dados prontos em stand-by (mescla sem apagar seu trabalho)'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (runningWorkout) {
+                    alert(
+                      'Finalize seu treino em andamento antes de atualizar para não perder suas séries.'
+                    );
+                    return;
+                  }
+                  store.applyPendingUpdates();
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-[11px] font-black shrink-0 flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Atualizar
+              </button>
+            </div>
+          )}
+
           {/* Student Preview Banner — Shown when Dev/Owner previews exact Student UI */}
           {isPreviewingStudent && store.activeStudent && (
             <div className="p-2 rounded-xl bg-orange-500 text-black flex items-center justify-between gap-2 shadow-lg">
@@ -471,6 +504,8 @@ export default function App() {
               onUpdatePixConfig={store.updatePixConfig}
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
+              companyProfile={store.profile}
+              onUpdateCompanyProfile={store.updateProfile}
               onUpdateLogo={(appLogoUrl) => store.updateTheme({ appLogoUrl })}
               onSelectTrainer={store.setActiveTrainerId}
               onAddTrainer={store.addTrainer}
@@ -668,6 +703,7 @@ export default function App() {
                 store.saveStudentAnamnesis(store.activeStudent.id, rec)
               }
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
+              onUpdateCompanyProfile={store.updateProfile}
               onLogout={store.logout}
             />
           )}

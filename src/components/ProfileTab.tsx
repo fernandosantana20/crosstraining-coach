@@ -28,6 +28,7 @@ import { getStatusBadgeClasses, getStatusLabel } from './MembershipModal';
 import { PixQrModal } from './PixQrModal';
 import { AnamnesisModal } from './AnamnesisModal';
 import { formatBRL, formatDateBR, getPlanById } from '../utils/billing';
+import { formatCEP, formatCNPJ, formatPhoneBR } from '../utils/cpf';
 
 interface ProfileTabProps {
   role: AppRole;
@@ -46,6 +47,7 @@ interface ProfileTabProps {
   onUpdateStudentInfo: (patch: Partial<Student>) => void;
   onSaveAnamnesis?: (record: Omit<AnamnesisRecord, 'updatedAtISO'>) => void;
   onUpdateOwnerName: (name: string) => void;
+  onUpdateCompanyProfile?: (patch: Partial<UserProfile>) => void;
   onLogout: () => void;
 }
 
@@ -66,6 +68,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onUpdateStudentInfo,
   onSaveAnamnesis,
   onUpdateOwnerName,
+  onUpdateCompanyProfile,
   onLogout,
 }) => {
   const [editingTarget, setEditingTarget] = useState<'trainer' | 'student' | null>(null);
@@ -245,25 +248,154 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 setTimeout(() => setOwnerSaved(false), 1800);
               }
             }}
-            className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 flex items-end gap-2"
+            className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-3"
           >
-            <div className="flex-1">
-              <label className="text-[11px] font-bold text-neutral-400">
-                Nome do Gestor / Proprietário
-              </label>
-              <input
-                type="text"
-                value={ownerNameInput}
-                onChange={(e) => setOwnerNameInput(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-orange-500"
-              />
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-black uppercase tracking-wider text-orange-400">
+                Dados do Proprietário & Empresa
+              </h3>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-xl bg-orange-500 text-black text-xs font-black shrink-0"
+              >
+                {ownerSaved ? 'Salvo!' : 'Salvar'}
+              </button>
             </div>
-            <button
-              type="submit"
-              className="px-3.5 py-2 rounded-xl bg-orange-500 text-black text-xs font-black shrink-0"
-            >
-              {ownerSaved ? 'Salvo!' : 'Salvar'}
-            </button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400">
+                  Nome do Gestor / Proprietário
+                </label>
+                <input
+                  type="text"
+                  value={ownerNameInput}
+                  onChange={(e) => setOwnerNameInput(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              {onUpdateCompanyProfile && (
+                <>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">
+                      Nome da Academia (Fantasia)
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.gymName || ''}
+                      onChange={(e) => onUpdateCompanyProfile({ gymName: e.target.value })}
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-[11px] font-bold text-neutral-400">Razão Social</label>
+                    <input
+                      type="text"
+                      value={profile.companyLegalName || ''}
+                      onChange={(e) =>
+                        onUpdateCompanyProfile({ companyLegalName: e.target.value })
+                      }
+                      placeholder="Ex: CrossTraining Santana LTDA"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">CNPJ</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={profile.cnpj || ''}
+                      onChange={(e) =>
+                        onUpdateCompanyProfile({ cnpj: formatCNPJ(e.target.value) })
+                      }
+                      placeholder="00.000.000/0000-00"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">
+                      Inscrição Estadual / Municipal
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.stateRegistration || ''}
+                      onChange={(e) =>
+                        onUpdateCompanyProfile({ stateRegistration: e.target.value })
+                      }
+                      placeholder="Opcional ou Isento"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">
+                      Telefone / WhatsApp Comercial
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      value={profile.gymPhone || ''}
+                      onChange={(e) =>
+                        onUpdateCompanyProfile({ gymPhone: formatPhoneBR(e.target.value) })
+                      }
+                      placeholder="(00) 99999-9999"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">
+                      E-mail Corporativo
+                    </label>
+                    <input
+                      type="email"
+                      value={profile.gymEmail || ''}
+                      onChange={(e) => onUpdateCompanyProfile({ gymEmail: e.target.value })}
+                      placeholder="contato@academia.com.br"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">CEP</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={profile.gymZipCode || ''}
+                      onChange={(e) =>
+                        onUpdateCompanyProfile({ gymZipCode: formatCEP(e.target.value) })
+                      }
+                      placeholder="00000-000"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-400">
+                      Instagram / Site
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.gymInstagram || ''}
+                      onChange={(e) =>
+                        onUpdateCompanyProfile({ gymInstagram: e.target.value })
+                      }
+                      placeholder="@sua_academia"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-[11px] font-bold text-neutral-400">
+                      Endereço Completo (Rua, Nº, Bairro, Cidade/UF)
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.gymAddress || ''}
+                      onChange={(e) => onUpdateCompanyProfile({ gymAddress: e.target.value })}
+                      placeholder="Ex: Av. Principal, 500 — Centro — São Paulo/SP"
+                      className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
           </form>
         </div>
       )}

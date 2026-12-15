@@ -34,6 +34,7 @@ import {
   PixConfig,
   Student,
   TrainerAccount,
+  UserProfile,
 } from '../types';
 import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
@@ -52,7 +53,7 @@ import {
   getMonthlyEquivalentBRL,
   getPlanById,
 } from '../utils/billing';
-import { formatCPF, isCompleteCPF } from '../utils/cpf';
+import { formatCPF, isCompleteCPF, formatCNPJ, formatCEP, formatPhoneBR } from '../utils/cpf';
 
 interface OwnerTabProps {
   ownerName: string;
@@ -72,6 +73,8 @@ interface OwnerTabProps {
   onUpdatePixConfig: (patch: Partial<PixConfig>) => void;
   onUpdateOwnerName: (name: string) => void;
   onUpdateGymName: (name: string) => void;
+  companyProfile?: UserProfile;
+  onUpdateCompanyProfile?: (patch: Partial<UserProfile>) => void;
   onUpdateLogo: (url: string | undefined) => void;
   onSelectTrainer: (id: string) => void;
   onAddTrainer: (t: Omit<TrainerAccount, 'id'>) => void;
@@ -146,6 +149,8 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onUpdatePixConfig,
   onUpdateOwnerName,
   onUpdateGymName,
+  companyProfile,
+  onUpdateCompanyProfile,
   onUpdateLogo,
   onSelectTrainer,
   onAddTrainer,
@@ -168,6 +173,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onPreviewStudent,
 }) => {
   const [ownerSection, setOwnerSection] = useState<'team' | 'plans' | 'classes' | 'audit'>('team');
+  const [showCompanyDetails, setShowCompanyDetails] = useState(false);
   const [anamnesisStudent, setAnamnesisStudent] = useState<Student | null>(null);
   const [clsTitle, setClsTitle] = useState('');
   const [clsModality, setClsModality] = useState<ClassModality>('CrossTraining');
@@ -1014,6 +1020,137 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Expandable Full Company / Business Profile (CNPJ, Legal Name, Address, Contacts) */}
+        {companyProfile && onUpdateCompanyProfile && (
+          <div className="pt-2 border-t border-neutral-800/80 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setShowCompanyDetails((v) => !v)}
+              className="w-full flex items-center justify-between text-[11px] font-black text-orange-400 hover:text-orange-300"
+            >
+              <span>
+                Dados da Empresa (CNPJ, Razão Social, Endereço)
+                {companyProfile.cnpj ? ` • ${companyProfile.cnpj}` : ' • Completar'}
+              </span>
+              <span className="text-[10px] text-neutral-400">
+                {showCompanyDetails ? 'Ocultar ▲' : 'Editar ▼'}
+              </span>
+            </button>
+
+            {showCompanyDetails && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div className="sm:col-span-2">
+                  <label className="text-[10px] font-bold text-neutral-400">Razão Social</label>
+                  <input
+                    type="text"
+                    value={companyProfile.companyLegalName || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ companyLegalName: e.target.value })
+                    }
+                    placeholder="Ex: Academia CrossTraining Santana LTDA"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400">CNPJ</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={companyProfile.cnpj || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ cnpj: formatCNPJ(e.target.value) })
+                    }
+                    placeholder="00.000.000/0000-00"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400">
+                    Inscrição Estadual / Municipal
+                  </label>
+                  <input
+                    type="text"
+                    value={companyProfile.stateRegistration || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ stateRegistration: e.target.value })
+                    }
+                    placeholder="Opcional ou Isento"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400">
+                    Telefone / WhatsApp Comercial
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={companyProfile.gymPhone || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ gymPhone: formatPhoneBR(e.target.value) })
+                    }
+                    placeholder="(00) 99999-9999"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400">
+                    E-mail Corporativo
+                  </label>
+                  <input
+                    type="email"
+                    value={companyProfile.gymEmail || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ gymEmail: e.target.value })
+                    }
+                    placeholder="contato@academia.com.br"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400">CEP</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={companyProfile.gymZipCode || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ gymZipCode: formatCEP(e.target.value) })
+                    }
+                    placeholder="00000-000"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-neutral-400">Instagram / Site</label>
+                  <input
+                    type="text"
+                    value={companyProfile.gymInstagram || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ gymInstagram: e.target.value })
+                    }
+                    placeholder="@sua_academia"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="text-[10px] font-bold text-neutral-400">
+                    Endereço Completo (Rua, Nº, Bairro, Cidade/UF)
+                  </label>
+                  <input
+                    type="text"
+                    value={companyProfile.gymAddress || ''}
+                    onChange={(e) =>
+                      onUpdateCompanyProfile({ gymAddress: e.target.value })
+                    }
+                    placeholder="Ex: Av. Principal, 500 — Centro — São Paulo/SP"
+                    className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Create New User Card (Trainer or Student) */}
