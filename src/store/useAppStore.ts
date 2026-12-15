@@ -1294,6 +1294,7 @@ export function useAppStore() {
         };
       }
 
+      const linkedId = owner.alsoTrainer ? `trainer-owner-${Date.now()}` : undefined;
       const created: OwnerAccount = {
         ...owner,
         id: `owner-${Date.now()}`,
@@ -1303,11 +1304,30 @@ export function useAppStore() {
         mustChangePassword: owner.mustChangePassword ?? true,
         gymId: owner.gymId || state.saasConfig.activeGymId || 'gym-default',
         gymName: owner.gymName.trim() || state.profile.gymName,
+        alsoTrainer: Boolean(owner.alsoTrainer),
+        linkedTrainerId: linkedId,
+        specialty: owner.specialty?.trim() || (owner.alsoTrainer ? 'Gestor & Personal Trainer' : undefined),
+        cref: owner.cref?.trim() || undefined,
         createdAtISO: new Date().toISOString(),
       };
 
       setState((prev) => {
         const list = getEffectiveOwners(prev);
+        let nextTrainers = prev.trainers;
+        if (created.alsoTrainer && linkedId) {
+          const linkedTrainer: TrainerAccount = {
+            id: linkedId,
+            name: created.name,
+            username: created.username,
+            password: created.password,
+            mustChangePassword: false,
+            cpf: created.cpf,
+            specialty: created.specialty || 'Gestor & Personal Trainer',
+            cref: created.cref,
+          };
+          nextTrainers = [linkedTrainer, ...prev.trainers];
+          syncTrainerToCloud(linkedTrainer);
+        }
         const nextSaas: SaaSConfig = {
           ...prev.saasConfig,
           owners: [created, ...list],
@@ -1320,25 +1340,33 @@ export function useAppStore() {
           gymClasses: prev.gymClasses,
           saasConfig: nextSaas,
         });
-        return { ...prev, saasConfig: nextSaas };
+        return { ...prev, trainers: nextTrainers, saasConfig: nextSaas };
       });
       return { ok: true };
     },
-    [state, syncAppSettingsToCloud]
+    [state, syncAppSettingsToCloud, syncTrainerToCloud]
   );
 
   const updateOwner = useCallback(
     (
       ownerId: string,
-      patch: Partial<Pick<OwnerAccount, 'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId'>>
+      patch: Partial<
+        Pick<
+          OwnerAccount,
+          'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId' | 'alsoTrainer' | 'specialty' | 'cref'
+        >
+      >
     ): { ok: boolean; error?: string } => {
       const cleanUser = patch.username ? patch.username.trim().toLowerCase() : undefined;
       if (cleanUser) {
         const existingOwners = getEffectiveOwners(state);
+        const currentOw = existingOwners.find((o) => o.id === ownerId);
         const taken =
           cleanUser === state.devUsername.toLowerCase() ||
           existingOwners.some((o) => o.id !== ownerId && o.username.toLowerCase() === cleanUser) ||
-          state.trainers.some((t) => t.username.toLowerCase() === cleanUser) ||
+          state.trainers.some(
+            (t) => t.id !== currentOw?.linkedTrainerId && t.username.toLowerCase() === cleanUser
+          ) ||
           state.students.some((s) => s.username.toLowerCase() === cleanUser);
         if (taken) {
           return { ok: false, error: `O login "@${cleanUser}" já está em uso por outro usuário.` };
@@ -1347,16 +1375,64 @@ export function useAppStore() {
 
       setState((prev) => {
         const list = getEffectiveOwners(prev);
-        const nextOwners = list.map((o) =>
-          o.id === ownerId
-            ? {
-                ...o,
-                ...patch,
-                ...(cleanUser ? { username: cleanUser } : {}),
-                ...(patch.name ? { name: patch.name.trim() } : {}),
+        let nextTrainers = [...prev.trainers];
+
+        const nextOwners = list.map((o) => {
+          if (o.id !== ownerId) return o;
+          const nextAlsoTrainer =
+            patch.alsoTrainer !== undefined ? patch.alsoTrainer : Boolean(o.alsoTrainer);
+          const linkedId = nextAlsoTrainer
+            ? o.linkedTrainerId || `trainer-owner-${o.id}`
+            : o.linkedTrainerId;
+          const updatedOwner: OwnerAccount = {
+            ...o,
+            ...patch,
+            ...(cleanUser ? { username: cleanUser } : {}),
+            ...(patch.name ? { name: patch.name.trim() } : {}),
+            alsoTrainer: nextAlsoTrainer,
+            linkedTrainerId: nextAlsoTrainer ? linkedId : undefined,
+            specialty:
+              patch.specialty !== undefined
+                ? patch.specialty.trim() || 'Gestor & Personal Trainer'
+                : o.specialty || (nextAlsoTrainer ? 'Gestor & Personal Trainer' : undefined),
+            cref: patch.cref !== undefined ? patch.cref.trim() || undefined : o.cref,
+          };
+
+          if (nextAlsoTrainer && linkedId) {
+            const existingTr = nextTrainers.find((t) => t.id === linkedId);
+            const syncedTrainer: TrainerAccount = {
+              id: linkedId,
+              name: updatedOwner.name,
+              username: updatedOwner.username,
+              password: updatedOwner.password,
+              mustChangePassword: false,
+              cpf: updatedOwner.cpf,
+              specialty: updatedOwner.specialty || 'Gestor & Personal Trainer',
+              cref: updatedOwner.cref,
+              avatarUrl: existingTr?.avatarUrl,
+            };
+            if (existingTr) {
+              nextTrainers = nextTrainers.map((t) => (t.id === linkedId ? syncedTrainer : t));
+            } else {
+              nextTrainers = [syncedTrainer, ...nextTrainers];
+            }
+            syncTrainerToCloud(syncedTrainer);
+          } else if (!nextAlsoTrainer && o.linkedTrainerId) {
+            // Only remove linked trainer if no students are assigned to them (prevents orphan students)
+            const hasAssignedStudents = prev.students.some(
+              (s) => s.trainerId === o.linkedTrainerId
+            );
+            if (!hasAssignedStudents && nextTrainers.length > 1) {
+              nextTrainers = nextTrainers.filter((t) => t.id !== o.linkedTrainerId);
+              if (supabase) {
+                supabase.from('trainers').delete().eq('id', o.linkedTrainerId).then(() => {});
               }
-            : o
-        );
+            }
+          }
+
+          return updatedOwner;
+        });
+
         const isRoot = ownerId === 'owner-root';
         const nextProfile = isRoot
           ? {
@@ -1376,6 +1452,7 @@ export function useAppStore() {
         });
         return {
           ...prev,
+          trainers: nextTrainers,
           profile: nextProfile,
           ownerUsername: isRoot && cleanUser ? cleanUser : prev.ownerUsername,
           saasConfig: nextSaas,
@@ -1383,7 +1460,7 @@ export function useAppStore() {
       });
       return { ok: true };
     },
-    [state, syncAppSettingsToCloud]
+    [state, syncAppSettingsToCloud, syncTrainerToCloud]
   );
 
   const resetOwnerPassword = useCallback(
@@ -3196,6 +3273,13 @@ export function useAppStore() {
     updateDevCredentials,
     updateOwnerCredentials,
     owners: getEffectiveOwners(state),
+    currentOwner: (() => {
+      const list = getEffectiveOwners(state);
+      if (state.authSession?.role === 'owner') {
+        return list.find((o) => o.id === state.authSession?.userId) || list[0];
+      }
+      return list[0];
+    })(),
     addOwner,
     updateOwner,
     resetOwnerPassword,

@@ -44,6 +44,8 @@ interface TrainerTabProps {
   students: Student[];
   activeStudent: Student | null;
   currentTrainerId: string;
+  /** When logged in as a Hybrid Owner+Trainer, enables "Meus Alunos | Todos da Academia" filter */
+  hybridTrainerId?: string;
   trainerLabel: string;
   exercises: Exercise[];
   plans: WorkoutPlan[];
@@ -95,6 +97,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   students,
   activeStudent,
   currentTrainerId,
+  hybridTrainerId,
   trainerLabel,
   exercises,
   plans,
@@ -126,6 +129,19 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [showAnamnesis, setShowAnamnesis] = useState(false);
   const [showAiGenerator, setShowAiGenerator] = useState(false);
   const [trainerSection, setTrainerSection] = useState<'ficha' | 'ciclo' | 'feedbacks'>('ficha');
+  const [hybridScope, setHybridScope] = useState<'all' | 'mine'>('all');
+
+  const displayedStudents = useMemo(() => {
+    if (hybridTrainerId && hybridScope === 'mine') {
+      return students.filter((s) => s.trainerId === hybridTrainerId);
+    }
+    return students;
+  }, [students, hybridTrainerId, hybridScope]);
+
+  const myHybridCount = useMemo(
+    () => (hybridTrainerId ? students.filter((s) => s.trainerId === hybridTrainerId).length : 0),
+    [students, hybridTrainerId]
+  );
   const [showNewSplit, setShowNewSplit] = useState(false);
   const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
@@ -296,11 +312,40 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
         <>
       {/* Student Selector Strip ("Quem vai treinar agora?") */}
       <div className="space-y-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-          Quem vai treinar agora?
-        </span>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+            Quem vai treinar agora?
+          </span>
+          {hybridTrainerId && (
+            <div className="inline-flex p-0.5 rounded-xl bg-neutral-950 border border-neutral-800">
+              <button
+                type="button"
+                onClick={() => setHybridScope('mine')}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-colors ${
+                  hybridScope === 'mine' ? 'bg-orange-500 text-black' : 'text-neutral-400'
+                }`}
+              >
+                Meus Alunos ({myHybridCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHybridScope('all')}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-colors ${
+                  hybridScope === 'all' ? 'bg-orange-500 text-black' : 'text-neutral-400'
+                }`}
+              >
+                Todos ({students.length})
+              </button>
+            </div>
+          )}
+        </div>
         <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
-          {students.map((st) => {
+          {displayedStudents.length === 0 ? (
+            <div className="w-full p-3 rounded-2xl bg-neutral-950 border border-dashed border-neutral-800 text-[11px] text-neutral-400 text-center">
+              Nenhum aluno vinculado diretamente a você ainda. Vincule alunos a você em Gestão → Equipe ou clique em "Todos".
+            </div>
+          ) : (
+          displayedStudents.map((st) => {
             const isActive = st.id === activeStudent.id;
             return (
               <button
@@ -347,7 +392,8 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                 </p>
               </button>
             );
-          })}
+          })
+          )}
         </div>
       </div>
 

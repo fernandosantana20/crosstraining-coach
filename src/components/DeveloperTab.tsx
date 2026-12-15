@@ -68,7 +68,10 @@ interface DeveloperTabProps {
   onUpdateOwner?: (
     ownerId: string,
     patch: Partial<
-      Pick<OwnerAccount, 'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId'>
+      Pick<
+        OwnerAccount,
+        'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId' | 'alsoTrainer' | 'specialty' | 'cref'
+      >
     >
   ) => { ok: boolean; error?: string };
   onResetOwnerPassword?: (ownerId: string, newPass: string, forceChange: boolean) => void;

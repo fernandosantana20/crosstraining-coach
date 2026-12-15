@@ -428,6 +428,11 @@ export interface OwnerAccount {
   email?: string;
   gymId: string;
   gymName: string;
+  /** Hybrid mode: Owner also acts as a Trainer with the exact same login */
+  alsoTrainer?: boolean;
+  linkedTrainerId?: string;
+  specialty?: string;
+  cref?: string;
   createdAtISO: string;
 }
 

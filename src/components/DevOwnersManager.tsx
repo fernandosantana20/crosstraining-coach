@@ -28,7 +28,10 @@ interface DevOwnersManagerProps {
   onUpdateOwner: (
     ownerId: string,
     patch: Partial<
-      Pick<OwnerAccount, 'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId'>
+      Pick<
+        OwnerAccount,
+        'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId' | 'alsoTrainer' | 'specialty' | 'cref'
+      >
     >
   ) => { ok: boolean; error?: string };
   onResetOwnerPassword: (ownerId: string, newPass: string, forceChange: boolean) => void;
@@ -63,6 +66,9 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newGymName, setNewGymName] = useState(gymName);
   const [newGymId, setNewGymId] = useState(gyms[0]?.id || 'gym-default');
+  const [newAlsoTrainer, setNewAlsoTrainer] = useState(false);
+  const [newSpecialty, setNewSpecialty] = useState('Gestor & Personal Trainer');
+  const [newCref, setNewCref] = useState('');
   const [createErr, setCreateErr] = useState<string | null>(null);
 
   // Edit owner modal
@@ -73,6 +79,9 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
   const [editPhone, setEditPhone] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editGymName, setEditGymName] = useState('');
+  const [editAlsoTrainer, setEditAlsoTrainer] = useState(false);
+  const [editSpecialty, setEditSpecialty] = useState('');
+  const [editCref, setEditCref] = useState('');
   const [editErr, setEditErr] = useState<string | null>(null);
 
   // Reset owner password modal
@@ -86,6 +95,9 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
     setEditPhone(formatPhoneBR(ow.phone || ''));
     setEditEmail(ow.email || '');
     setEditGymName(ow.gymName);
+    setEditAlsoTrainer(Boolean(ow.alsoTrainer));
+    setEditSpecialty(ow.specialty || 'Gestor & Personal Trainer');
+    setEditCref(ow.cref || '');
     setEditErr(null);
   };
 
@@ -122,6 +134,9 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
       email: newEmail.trim() || undefined,
       gymId: newGymId || 'gym-default',
       gymName: newGymName.trim() || gymName,
+      alsoTrainer: newAlsoTrainer,
+      specialty: newAlsoTrainer ? newSpecialty.trim() || 'Gestor & Personal Trainer' : undefined,
+      cref: newAlsoTrainer ? newCref.trim() || undefined : undefined,
     });
     if (!res.ok) {
       setCreateErr(res.error || 'Não foi possível criar o gestor.');
@@ -134,6 +149,9 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
     setNewCpf('');
     setNewPhone('');
     setNewEmail('');
+    setNewAlsoTrainer(false);
+    setNewSpecialty('Gestor & Personal Trainer');
+    setNewCref('');
     setNewGymName(gymName);
     setShowCreate(false);
   };
@@ -148,6 +166,9 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
       phone: editPhone.trim() || undefined,
       email: editEmail.trim() || undefined,
       gymName: editGymName.trim() || editingOwner.gymName,
+      alsoTrainer: editAlsoTrainer,
+      specialty: editAlsoTrainer ? editSpecialty.trim() || 'Gestor & Personal Trainer' : undefined,
+      cref: editAlsoTrainer ? editCref.trim() || undefined : undefined,
     });
     if (!res.ok) {
       setEditErr(res.error || 'Erro ao atualizar gestor.');
@@ -322,15 +343,46 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
                 </select>
               )}
             </div>
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={newForceChange}
-                onChange={(e) => setNewForceChange(e.target.checked)}
-                className="w-3.5 h-3.5 accent-orange-500"
-              />
-              Exigir troca de senha no 1º acesso
-            </label>
+            <div className="space-y-2 pt-1">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newForceChange}
+                  onChange={(e) => setNewForceChange(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-orange-500"
+                />
+                Exigir troca de senha no 1º acesso
+              </label>
+
+              <label className="flex items-center gap-2 p-2 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] font-bold text-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newAlsoTrainer}
+                  onChange={(e) => setNewAlsoTrainer(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-orange-500"
+                />
+                Modo Híbrido: este Gestor também atua como Treinador (mesmo login)
+              </label>
+
+              {newAlsoTrainer && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={newSpecialty}
+                    onChange={(e) => setNewSpecialty(e.target.value)}
+                    placeholder="Especialidade (ex: Musculação / Cross)"
+                    className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                  <input
+                    type="text"
+                    value={newCref}
+                    onChange={(e) => setNewCref(e.target.value)}
+                    placeholder="CREF (opcional)"
+                    className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+              )}
+            </div>
             {createErr && <p className="text-[10px] font-bold text-red-400">{createErr}</p>}
             <button
               type="submit"
@@ -354,6 +406,11 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
                   {ow.id === 'owner-root' && (
                     <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 text-[9px] font-black">
                       Principal
+                    </span>
+                  )}
+                  {ow.alsoTrainer && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px] font-black">
+                      Gestor + Treinador
                     </span>
                   )}
                 </div>
@@ -479,6 +536,36 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
                   onChange={(e) => setEditEmail(e.target.value)}
                   className="mt-0.5 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
                 />
+              </div>
+
+              <div className="p-3 rounded-2xl bg-black border border-neutral-800 space-y-2">
+                <label className="flex items-center gap-2 text-xs font-bold text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editAlsoTrainer}
+                    onChange={(e) => setEditAlsoTrainer(e.target.checked)}
+                    className="w-4 h-4 accent-orange-500"
+                  />
+                  Também atua como Treinador (mesmo login)
+                </label>
+                {editAlsoTrainer && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={editSpecialty}
+                      onChange={(e) => setEditSpecialty(e.target.value)}
+                      placeholder="Especialidade"
+                      className="px-2.5 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                    <input
+                      type="text"
+                      value={editCref}
+                      onChange={(e) => setEditCref(e.target.value)}
+                      placeholder="CREF (opcional)"
+                      className="px-2.5 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                )}
               </div>
               {editErr && <p className="text-[11px] font-bold text-red-400">{editErr}</p>}
             </div>

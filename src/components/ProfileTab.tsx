@@ -17,6 +17,7 @@ import {
   AppRole,
   BillingCharge,
   MembershipPlan,
+  OwnerAccount,
   PixConfig,
   Student,
   TrainerAccount,
@@ -49,6 +50,12 @@ interface ProfileTabProps {
   onSaveAnamnesis?: (record: Omit<AnamnesisRecord, 'updatedAtISO'>) => void;
   onUpdateOwnerName: (name: string) => void;
   onUpdateCompanyProfile?: (patch: Partial<UserProfile>) => void;
+  currentOwner?: OwnerAccount;
+  onUpdateOwnerHybrid?: (patch: {
+    alsoTrainer: boolean;
+    specialty?: string;
+    cref?: string;
+  }) => void;
   onLogout: () => void;
 }
 
@@ -70,12 +77,18 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onSaveAnamnesis,
   onUpdateOwnerName,
   onUpdateCompanyProfile,
+  currentOwner,
+  onUpdateOwnerHybrid,
   onLogout,
 }) => {
   const [editingTarget, setEditingTarget] = useState<'trainer' | 'student' | null>(null);
   const [editingSelfInfo, setEditingSelfInfo] = useState(false);
   const [ownerNameInput, setOwnerNameInput] = useState(profile.name);
   const [ownerSaved, setOwnerSaved] = useState(false);
+  const [hybridSpecialty, setHybridSpecialty] = useState(
+    currentOwner?.specialty || 'Gestor & Personal Trainer'
+  );
+  const [hybridCref, setHybridCref] = useState(currentOwner?.cref || '');
   const [pixCharge, setPixCharge] = useState<BillingCharge | null>(null);
   const [showAnamnesis, setShowAnamnesis] = useState(false);
 
@@ -382,6 +395,73 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               )}
             </div>
           </form>
+
+          {/* Hybrid Mode: Owner + Trainer (1 Single Login) */}
+          {currentOwner && onUpdateOwnerHybrid && (
+            <div className="p-4 rounded-3xl bg-neutral-950 border border-orange-500/40 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-orange-400">
+                    Modo Híbrido: Gestor + Treinador
+                  </h3>
+                  <p className="text-[11px] text-neutral-400 mt-0.5 leading-snug">
+                    Ative se você também dá aula / monta treinos. Seu nome passa a aparecer como professor para vincular alunos e aulas, usando o mesmo login.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(currentOwner.alsoTrainer)}
+                  onChange={(e) =>
+                    onUpdateOwnerHybrid({
+                      alsoTrainer: e.target.checked,
+                      specialty: hybridSpecialty,
+                      cref: hybridCref,
+                    })
+                  }
+                  className="mt-1 w-5 h-5 accent-orange-500 shrink-0 cursor-pointer"
+                />
+              </div>
+
+              {currentOwner.alsoTrainer && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-neutral-800">
+                  <div>
+                    <label className="text-[10px] font-bold text-neutral-400">Especialidade</label>
+                    <input
+                      type="text"
+                      value={hybridSpecialty}
+                      onChange={(e) => setHybridSpecialty(e.target.value)}
+                      onBlur={() =>
+                        onUpdateOwnerHybrid({
+                          alsoTrainer: true,
+                          specialty: hybridSpecialty,
+                          cref: hybridCref,
+                        })
+                      }
+                      placeholder="Ex: Musculação / CrossTraining"
+                      className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-neutral-400">CREF (opcional)</label>
+                    <input
+                      type="text"
+                      value={hybridCref}
+                      onChange={(e) => setHybridCref(e.target.value)}
+                      onBlur={() =>
+                        onUpdateOwnerHybrid({
+                          alsoTrainer: true,
+                          specialty: hybridSpecialty,
+                          cref: hybridCref,
+                        })
+                      }
+                      placeholder="Ex: 012345-G/SP"
+                      className="mt-0.5 w-full px-3 py-1.5 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

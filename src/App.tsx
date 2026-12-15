@@ -548,11 +548,24 @@ export default function App() {
             <TrainerTab
               students={store.visibleStudents}
               activeStudent={store.visibleStudents.length ? store.activeStudent : null}
-              currentTrainerId={store.activeTrainer.id}
+              currentTrainerId={
+                effectiveRole === 'owner' &&
+                store.currentOwner?.alsoTrainer &&
+                store.currentOwner.linkedTrainerId
+                  ? store.currentOwner.linkedTrainerId
+                  : store.activeTrainer.id
+              }
+              hybridTrainerId={
+                effectiveRole === 'owner' && store.currentOwner?.alsoTrainer
+                  ? store.currentOwner.linkedTrainerId
+                  : undefined
+              }
               trainerLabel={
-                isOwnerMode
-                  ? 'Visão Geral (Todos os Alunos)'
-                  : store.activeTrainer.name
+                effectiveRole === 'owner' && store.currentOwner?.alsoTrainer
+                  ? `${store.currentOwner.name} (Gestor + Treinador)`
+                  : isOwnerMode
+                    ? 'Visão Geral (Todos os Alunos)'
+                    : store.activeTrainer.name
               }
               exercises={store.exercises}
               plans={store.plans}
@@ -719,6 +732,10 @@ export default function App() {
               }
               onUpdateOwnerName={(name) => store.updateProfile({ name })}
               onUpdateCompanyProfile={store.updateProfile}
+              currentOwner={store.currentOwner}
+              onUpdateOwnerHybrid={(patch) =>
+                store.updateOwner(store.currentOwner.id, patch)
+              }
               onLogout={store.logout}
             />
           )}
