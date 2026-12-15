@@ -476,11 +476,39 @@ export interface AuditLogEntry {
   createdAtISO: string;
 }
 
+export type DocumentLayoutPreset = 'classic' | 'modern_dark' | 'minimal' | 'thermal_80mm';
+
+export interface ReceiptLayoutConfig {
+  preset: DocumentLayoutPreset;
+  accentColor: string;
+  orderTitle: string;
+  receiptTitle: string;
+  showLogo: boolean;
+  showCnpjAddress: boolean;
+  showPixCode: boolean;
+  showSignatureLine: boolean;
+  footerNote: string;
+}
+
+export interface DocumentTemplatesConfig {
+  receiptLayout: ReceiptLayoutConfig;
+  devCompanyName: string;
+  devDocument: string; // CPF ou CNPJ do Desenvolvedor/Licenciante
+  devAddress: string;
+  devCity: string;
+  devEmail: string;
+  saasContractTitle: string;
+  saasContractBody: string;
+  studentContractTitle: string;
+  studentContractBody: string;
+}
+
 export interface SaaSConfig {
   multiGymEnabled: boolean; // false = Stand-by (single gym mode)
   activeGymId: string;
   gyms: GymTenant[];
   devPixConfig?: PixConfig;
+  documentTemplates?: DocumentTemplatesConfig;
   owners?: OwnerAccount[];
   auditLogs?: AuditLogEntry[];
   devCredentials?: {

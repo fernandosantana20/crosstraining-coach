@@ -8,6 +8,7 @@ import {
   BodyAssessment,
   CheckInRecord,
   CustomAnatomyModels,
+  DocumentTemplatesConfig,
   Exercise,
   GymClassSession,
   GymQuotaInfo,
@@ -46,6 +47,7 @@ import {
   reconcileMembershipCycles,
 } from '../utils/billing';
 import { hashPasswordSync, verifyPasswordSync } from '../utils/security';
+import { DEFAULT_DOCUMENT_TEMPLATES } from '../utils/documentTemplates';
 import { findBySameCPF } from '../utils/cpf';
 import {
   getActiveGymId,
@@ -2868,6 +2870,34 @@ export function useAppStore() {
     [syncAppSettingsToCloud]
   );
 
+  const updateDocumentTemplates = useCallback(
+    (patch: Partial<DocumentTemplatesConfig>) => {
+      setState((prev) => {
+        const current = prev.saasConfig.documentTemplates || DEFAULT_DOCUMENT_TEMPLATES;
+        const nextTemplates: DocumentTemplatesConfig = {
+          ...current,
+          ...patch,
+          receiptLayout: patch.receiptLayout
+            ? { ...current.receiptLayout, ...patch.receiptLayout }
+            : current.receiptLayout,
+        };
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          documentTemplates: nextTemplates,
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
   const updateGymTenant = useCallback(
     (
       gymId: string,
@@ -3553,6 +3583,7 @@ export function useAppStore() {
     updateGymTenantStatus,
     deleteGymTenant,
     updateDevPixConfig,
+    updateDocumentTemplates,
     generateGymSaaSCharge,
     markGymSaaSChargeStatus,
     deleteGymSaaSCharge,

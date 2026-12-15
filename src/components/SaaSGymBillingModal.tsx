@@ -13,15 +13,34 @@ import {
   Clock,
   AlertTriangle,
   Save,
+  Printer,
+  FileText,
 } from 'lucide-react';
-import { GymTenant, PixConfig, SaaSBillingCharge, SaaSPlanTier } from '../types';
+import {
+  DocumentTemplatesConfig,
+  GymTenant,
+  PixConfig,
+  SaaSBillingCharge,
+  SaaSPlanTier,
+  UserProfile,
+} from '../types';
 import { formatBRL } from '../utils/billing';
 import { generatePixPayload } from '../utils/pix';
+import {
+  DEFAULT_DOCUMENT_TEMPLATES,
+  buildContractHtml,
+  buildReceiptHtml,
+  fillContractVariables,
+  openPrintableHtml,
+} from '../utils/documentTemplates';
 
 interface SaaSGymBillingModalProps {
   gym: GymTenant;
   initialTab: 'config' | 'billing';
   devPixConfig: PixConfig;
+  documentTemplates?: DocumentTemplatesConfig;
+  appLogoUrl?: string;
+  companyProfile?: UserProfile;
   currentStudentsCount?: number;
   currentTrainersCount?: number;
   onClose: () => void;
@@ -92,6 +111,9 @@ export const SaaSGymBillingModal: React.FC<SaaSGymBillingModalProps> = ({
   gym,
   initialTab,
   devPixConfig,
+  documentTemplates = DEFAULT_DOCUMENT_TEMPLATES,
+  appLogoUrl,
+  companyProfile,
   currentStudentsCount,
   currentTrainersCount,
   onClose,
@@ -250,6 +272,73 @@ export const SaaSGymBillingModal: React.FC<SaaSGymBillingModalProps> = ({
       : '';
     const url = `https://wa.me/${waPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handlePrintSaaSReceipt = () => {
+    const ch = selectedCharge;
+    const isPaid = ch?.status === 'pago';
+    const html = buildReceiptHtml(
+      {
+        kind: isPaid ? 'receipt' : 'order',
+        documentNumber: ch ? ch.id.slice(-8).toUpperCase() : `SAAS-${gym.id.slice(-4).toUpperCase()}`,
+        issueDateBR: new Date().toLocaleDateString('pt-BR'),
+        dueDateBR: ch ? formatDateBR(ch.dueDateISO) : `Dia ${gym.billingDay ?? 10}`,
+        paidAtBR: ch?.paidAtISO ? formatDateBR(ch.paidAtISO) : undefined,
+        statusLabel: isPaid ? 'PAGO' : ch?.status === 'atrasado' ? 'ATRASADO' : 'PENDENTE',
+        isPaid,
+        issuerName: documentTemplates.devCompanyName || devPixConfig.merchantName || 'CrossTraining SaaS',
+        issuerDocument: documentTemplates.devDocument,
+        issuerAddress: `${documentTemplates.devAddress} — ${documentTemplates.devCity}`,
+        issuerLogoUrl: appLogoUrl,
+        customerName: gym.name,
+        customerDocument: gym.id === 'default' ? companyProfile?.cnpj : undefined,
+        customerExtra: `Gestor: ${gym.ownerUsername} • Plano: até ${gym.maxStudents} alunos / ${gym.maxTrainers ?? 15} treinadores`,
+        items: [
+          {
+            description: `Licença SaaS ${gym.planTier.toUpperCase()} — ${ch?.monthLabel || chargeMonth}`,
+            qty: 1,
+            unitPriceBRL: ch ? ch.amountBRL : gym.monthlyPriceBRL,
+            totalBRL: ch ? ch.amountBRL : gym.monthlyPriceBRL,
+          },
+        ],
+        totalBRL: ch ? ch.amountBRL : gym.monthlyPriceBRL,
+        paymentMethod: 'PIX',
+        pixCode: pixPayload || undefined,
+        qrDataUrl: qrDataUrl || undefined,
+      },
+      documentTemplates.receiptLayout
+    );
+    openPrintableHtml(html);
+  };
+
+  const handlePrintSaaSContract = () => {
+    const isDefault = gym.id === 'default';
+    const body = fillContractVariables(documentTemplates.saasContractBody, {
+      DEV_EMPRESA: documentTemplates.devCompanyName,
+      DEV_DOCUMENTO: documentTemplates.devDocument,
+      DEV_ENDERECO: documentTemplates.devAddress,
+      DEV_CIDADE: documentTemplates.devCity,
+      DEV_EMAIL: documentTemplates.devEmail,
+      NOME_ACADEMIA: gym.name,
+      CNPJ_ACADEMIA: isDefault ? companyProfile?.cnpj || '' : '',
+      ENDERECO_ACADEMIA: isDefault ? companyProfile?.gymAddress || '' : gym.city || '',
+      NOME_GESTOR: isDefault ? companyProfile?.name || gym.ownerUsername : gym.ownerUsername,
+      PLANO_SAAS: gym.planTier.toUpperCase(),
+      LIMITE_ALUNOS: gym.maxStudents,
+      LIMITE_TREINADORES: gym.maxTrainers ?? 15,
+      VALOR_MENSAL: formatBRL(gym.monthlyPriceBRL),
+      DIA_VENCIMENTO: gym.billingDay ?? 10,
+      DATA_HOJE: new Date().toLocaleDateString('pt-BR'),
+    });
+    const html = buildContractHtml({
+      title: documentTemplates.saasContractTitle,
+      bodyText: body,
+      partyALabel: `${documentTemplates.devCompanyName} (Licenciante)`,
+      partyBLabel: `${gym.name} (Licenciada)`,
+      accentColor: documentTemplates.receiptLayout.accentColor,
+      logoUrl: documentTemplates.receiptLayout.showLogo ? appLogoUrl : undefined,
+    });
+    openPrintableHtml(html);
   };
 
   return (
@@ -562,6 +651,25 @@ export const SaaSGymBillingModal: React.FC<SaaSGymBillingModalProps> = ({
                     </div>
                   </>
                 )}
+
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-neutral-900">
+                  <button
+                    type="button"
+                    onClick={handlePrintSaaSReceipt}
+                    className="py-2 px-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[11px] font-black text-white flex items-center justify-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-orange-400" />
+                    {selectedCharge?.status === 'pago' ? 'Comprovante PDF' : 'Pedido PDF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintSaaSContract}
+                    className="py-2 px-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[11px] font-black text-white flex items-center justify-center gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-orange-400" />
+                    Contrato SaaS
+                  </button>
+                </div>
               </div>
 
               {/* Charge History */}

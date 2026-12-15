@@ -24,11 +24,13 @@ import {
   ShieldCheck,
   QrCode,
   Sliders,
+  FileText,
 } from 'lucide-react';
 import {
   AppThemeConfig,
   AuditLogEntry,
   CustomAnatomyModels,
+  DocumentTemplatesConfig,
   GymTenant,
   OwnerAccount,
   PixConfig,
@@ -37,6 +39,7 @@ import {
   SaaSPlanTier,
   Student,
   TrainerAccount,
+  UserProfile,
 } from '../types';
 import { formatBRL } from '../utils/billing';
 import { ImageEditorModal } from './ImageEditorModal';
@@ -47,6 +50,8 @@ import { AuditLogPanel } from './AuditLogPanel';
 import { AddressWithCepField } from './AddressWithCepField';
 import { DevOwnersManager } from './DevOwnersManager';
 import { SaaSGymBillingModal } from './SaaSGymBillingModal';
+import { DocumentsStudioPanel } from './DocumentsStudioPanel';
+import { DEFAULT_DOCUMENT_TEMPLATES } from '../utils/documentTemplates';
 import { formatCPF, isCompleteCPF, findBySameCPF } from '../utils/cpf';
 import {
   evaluate603010Contrast,
@@ -140,9 +145,11 @@ interface DeveloperTabProps {
     status: SaaSBillingCharge['status']
   ) => void;
   onDeleteGymSaaSCharge: (gymId: string, chargeId: string) => void;
+  companyProfile?: UserProfile;
+  onUpdateDocumentTemplates?: (patch: Partial<DocumentTemplatesConfig>) => void;
 }
 
-type DevSection = 'users' | 'visual' | 'login' | 'anatomy' | 'saas' | 'audit';
+type DevSection = 'users' | 'visual' | 'login' | 'anatomy' | 'saas' | 'docs' | 'audit';
 
 const SAAS_TIERS: {
   id: SaaSPlanTier;
@@ -284,6 +291,8 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onGenerateGymSaaSCharge,
   onMarkGymSaaSChargeStatus,
   onDeleteGymSaaSCharge,
+  companyProfile,
+  onUpdateDocumentTemplates,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
 
@@ -506,13 +515,14 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
       )}
 
       {/* Sub-Navigation */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+      <div className="grid grid-cols-4 sm:grid-cols-7 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
         {[
           { id: 'users' as DevSection, label: 'Usuários', icon: Users },
           { id: 'visual' as DevSection, label: 'Visual', icon: Palette },
           { id: 'login' as DevSection, label: 'Login', icon: Lock },
           { id: 'anatomy' as DevSection, label: '3D', icon: ImageIcon },
           { id: 'saas' as DevSection, label: 'SaaS', icon: Building2 },
+          { id: 'docs' as DevSection, label: 'Docs', icon: FileText },
           { id: 'audit' as DevSection, label: 'Auditoria', icon: ShieldCheck },
         ].map((item) => {
           const Icon = item.icon;
@@ -1972,6 +1982,25 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
         );
       })()}
 
+      {section === 'docs' && onUpdateDocumentTemplates && (
+        <DocumentsStudioPanel
+          templates={saasConfig.documentTemplates || DEFAULT_DOCUMENT_TEMPLATES}
+          appLogoUrl={theme.appLogoUrl}
+          companyProfile={
+            companyProfile || {
+              name: 'Gestor',
+              gymName,
+              goal: 'Hipertrofia',
+              bodyWeightKg: 75,
+              weeklyGoalDays: 5,
+            }
+          }
+          gyms={saasConfig.gyms}
+          students={students}
+          onUpdateTemplates={onUpdateDocumentTemplates}
+        />
+      )}
+
       {editorConfig && (
         <ImageEditorModal
           title={editorConfig.title}
@@ -2035,6 +2064,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
               gym={gymObj}
               initialTab={activeSaaSGymModal.tab}
               devPixConfig={devPixConfig}
+              documentTemplates={saasConfig.documentTemplates || DEFAULT_DOCUMENT_TEMPLATES}
+              appLogoUrl={theme.appLogoUrl}
+              companyProfile={companyProfile}
               currentStudentsCount={isCurrentGym ? students.length : undefined}
               currentTrainersCount={isCurrentGym ? trainers.length : undefined}
               onClose={() => setActiveSaaSGymModal(null)}

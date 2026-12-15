@@ -27,6 +27,7 @@ import {
   AuditLogEntry,
   BillingCycle,
   ClassModality,
+  DocumentTemplatesConfig,
   GymClassSession,
   GymQuotaInfo,
   MembershipPlan,
@@ -132,6 +133,7 @@ interface OwnerTabProps {
   ) => void;
   onPreviewStudent?: (studentId: string) => void;
   gymQuota?: GymQuotaInfo;
+  documentTemplates?: DocumentTemplatesConfig;
 }
 
 export const OwnerTab: React.FC<OwnerTabProps> = ({
@@ -175,6 +177,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onUpdateStudentMembershipSettings,
   onPreviewStudent,
   gymQuota,
+  documentTemplates,
 }) => {
   const [ownerSection, setOwnerSection] = useState<'team' | 'plans' | 'classes' | 'audit'>('team');
   const [showCompanyDetails, setShowCompanyDetails] = useState(false);
@@ -1762,6 +1765,9 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
           student={membershipModalStudent}
           plans={membershipPlans}
           pixConfig={pixConfig}
+          companyProfile={companyProfile}
+          appLogoUrl={appLogoUrl}
+          documentTemplates={documentTemplates}
           onClose={() => setMembershipModalStudentId(null)}
           onEnrollOrChangePlan={onEnrollOrChangeStudentPlan}
           onMarkChargePaid={onMarkChargePaid}

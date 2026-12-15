@@ -14,15 +14,19 @@ import {
   ShieldAlert,
   X,
   XCircle,
+  Printer,
+  FileText,
 } from 'lucide-react';
 import {
   BillingCharge,
   BillingCycle,
+  DocumentTemplatesConfig,
   MembershipPlan,
   MembershipStatus,
   PaymentMethod,
   PixConfig,
   Student,
+  UserProfile,
 } from '../types';
 import { PixQrModal } from './PixQrModal';
 import {
@@ -31,11 +35,22 @@ import {
   formatDateBR,
   getPlanById,
 } from '../utils/billing';
+import { generatePixPayload } from '../utils/pix';
+import {
+  DEFAULT_DOCUMENT_TEMPLATES,
+  buildContractHtml,
+  buildReceiptHtml,
+  fillContractVariables,
+  openPrintableHtml,
+} from '../utils/documentTemplates';
 
 interface MembershipModalProps {
   student: Student;
   plans: MembershipPlan[];
   pixConfig: PixConfig;
+  companyProfile?: UserProfile;
+  appLogoUrl?: string;
+  documentTemplates?: DocumentTemplatesConfig;
   onClose: () => void;
   onEnrollOrChangePlan: (
     studentId: string,
@@ -107,6 +122,9 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
   student,
   plans,
   pixConfig,
+  companyProfile,
+  appLogoUrl,
+  documentTemplates = DEFAULT_DOCUMENT_TEMPLATES,
   onClose,
   onEnrollOrChangePlan,
   onMarkChargePaid,
@@ -153,6 +171,86 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
   const handleSelectPlan = (plan: MembershipPlan) => {
     setSelectedPlanId(plan.id);
     setCustomPrice(String(plan.priceBRL));
+  };
+
+  const handlePrintStudentContract = () => {
+    const body = fillContractVariables(documentTemplates.studentContractBody, {
+      NOME_ACADEMIA: companyProfile?.companyLegalName || companyProfile?.gymName || pixConfig.merchantName,
+      CNPJ_ACADEMIA: companyProfile?.cnpj || '',
+      ENDERECO_ACADEMIA: companyProfile?.gymAddress || '',
+      TELEFONE_ACADEMIA: companyProfile?.gymPhone || '',
+      EMAIL_ACADEMIA: companyProfile?.gymEmail || '',
+      NOME_ALUNO: student.name,
+      CPF_ALUNO: student.cpf || '',
+      ENDERECO_ALUNO: student.address || '',
+      MATRICULA_ALUNO: membership?.enrollmentCode || student.id,
+      PLANO_ALUNO: selectedPlan.name,
+      VALOR_PLANO: formatBRL(membership?.priceBRL ?? selectedPlan.priceBRL),
+      FORMA_PAGAMENTO: membership?.paymentMethod || paymentMethod,
+      DATA_HOJE: new Date().toLocaleDateString('pt-BR'),
+    });
+    const html = buildContractHtml({
+      title: documentTemplates.studentContractTitle,
+      bodyText: body,
+      partyALabel: `${companyProfile?.gymName || pixConfig.merchantName} (Academia)`,
+      partyBLabel: `${student.name} (Aluno)`,
+      accentColor: documentTemplates.receiptLayout.accentColor,
+      logoUrl: documentTemplates.receiptLayout.showLogo ? appLogoUrl : undefined,
+    });
+    openPrintableHtml(html);
+  };
+
+  const handlePrintChargeDocument = (ch: BillingCharge) => {
+    const isPaid = ch.status === 'pago';
+    const pixCode =
+      !isPaid && pixConfig.pixKey?.trim()
+        ? generatePixPayload({
+            pixKey: pixConfig.pixKey,
+            merchantName: pixConfig.merchantName,
+            merchantCity: pixConfig.merchantCity,
+            amountBRL: ch.amountBRL,
+            txId: ch.id.replace(/[^a-zA-Z0-9]/g, '').slice(-20),
+            description: `${ch.planName} ${student.name}`.slice(0, 40),
+          })
+        : undefined;
+    const html = buildReceiptHtml(
+      {
+        kind: isPaid ? 'receipt' : 'order',
+        documentNumber: ch.id.slice(-8).toUpperCase(),
+        issueDateBR: new Date().toLocaleDateString('pt-BR'),
+        dueDateBR: formatDateBR(ch.dueDateISO),
+        paidAtBR: ch.paidAtISO ? formatDateBR(ch.paidAtISO) : undefined,
+        statusLabel:
+          ch.status === 'pago'
+            ? 'PAGO'
+            : ch.status === 'atrasado'
+            ? 'ATRASADO'
+            : ch.status === 'cancelado'
+            ? 'CANCELADO'
+            : 'PENDENTE',
+        isPaid,
+        issuerName: companyProfile?.companyLegalName || companyProfile?.gymName || pixConfig.merchantName,
+        issuerDocument: companyProfile?.cnpj,
+        issuerAddress: companyProfile?.gymAddress,
+        issuerLogoUrl: appLogoUrl,
+        customerName: student.name,
+        customerDocument: student.cpf,
+        customerExtra: `Matrícula: ${membership?.enrollmentCode || student.id}`,
+        items: [
+          {
+            description: `${ch.planName} — ${ch.cycleLabel}`,
+            qty: 1,
+            unitPriceBRL: ch.amountBRL,
+            totalBRL: ch.amountBRL,
+          },
+        ],
+        totalBRL: ch.amountBRL,
+        paymentMethod: ch.paymentMethod || membership?.paymentMethod || 'PIX',
+        pixCode,
+      },
+      documentTemplates.receiptLayout
+    );
+    openPrintableHtml(html);
   };
 
   const handleApplyPlan = (e: React.FormEvent) => {
@@ -523,6 +621,15 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
                           </button>
                         </>
                       )}
+                      <button
+                        type="button"
+                        onClick={handlePrintStudentContract}
+                        className="py-2 px-3 rounded-xl bg-neutral-900 border border-orange-500/40 text-orange-400 hover:bg-orange-500 hover:text-black font-black text-[11px] flex items-center gap-1"
+                        title="Gerar e imprimir Contrato do Aluno em PDF"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Contrato PDF
+                      </button>
                     </div>
                   </div>
 
@@ -624,6 +731,17 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
                             </button>
                           </div>
                         )}
+
+                        <div className="pt-1 border-t border-neutral-900 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handlePrintChargeDocument(ch)}
+                            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-900 border border-neutral-800 text-[10px] font-black text-neutral-200 flex items-center gap-1"
+                          >
+                            <Printer className="w-3 h-3 text-orange-400" />
+                            {ch.status === 'pago' ? 'Comprovante PDF' : 'Pedido PDF'}
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

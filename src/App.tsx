@@ -502,6 +502,8 @@ export default function App() {
               onGenerateGymSaaSCharge={store.generateGymSaaSCharge}
               onMarkGymSaaSChargeStatus={store.markGymSaaSChargeStatus}
               onDeleteGymSaaSCharge={store.deleteGymSaaSCharge}
+              companyProfile={store.profile}
+              onUpdateDocumentTemplates={store.updateDocumentTemplates}
             />
           )}
 
@@ -547,6 +549,7 @@ export default function App() {
               onUpdateStudentMembershipSettings={store.updateStudentMembershipSettings}
               onPreviewStudent={handleEnterStudentPreview}
               gymQuota={store.activeGymQuota}
+              documentTemplates={store.saasConfig.documentTemplates}
             />
           )}
 
