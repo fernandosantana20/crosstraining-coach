@@ -73,7 +73,7 @@ export default function App() {
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [sharingStudent, setSharingStudent] = useState<Student | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
-    kind: 'student' | 'trainer';
+    kind: 'student' | 'trainer' | 'owner';
     id: string;
     name: string;
     username?: string;
@@ -222,6 +222,17 @@ export default function App() {
     if (!target) return;
     setPendingDelete({
       kind: 'trainer',
+      id: target.id,
+      name: target.name,
+      username: target.username,
+    });
+  };
+
+  const requestDeleteOwner = (ownerId: string) => {
+    const target = store.owners.find((o) => o.id === ownerId);
+    if (!target) return;
+    setPendingDelete({
+      kind: 'owner',
       id: target.id,
       name: target.name,
       username: target.username,
@@ -458,6 +469,11 @@ export default function App() {
               theme={store.theme}
               onUpdateDevCredentials={store.updateDevCredentials}
               onUpdateOwnerCredentials={store.updateOwnerCredentials}
+              owners={store.owners}
+              onAddOwner={store.addOwner}
+              onUpdateOwner={store.updateOwner}
+              onResetOwnerPassword={store.resetOwnerPassword}
+              onDeleteOwner={requestDeleteOwner}
               onSelectTrainer={store.setActiveTrainerId}
               onAddTrainer={store.addTrainer}
               onUpdateTrainer={store.updateTrainer}
@@ -813,13 +829,21 @@ export default function App() {
           <ConfirmDeleteUserModal
             targetName={pendingDelete.name}
             targetUsername={pendingDelete.username}
-            targetRoleLabel={pendingDelete.kind === 'trainer' ? 'Treinador' : 'Aluno'}
+            targetRoleLabel={
+              pendingDelete.kind === 'trainer'
+                ? 'Treinador'
+                : pendingDelete.kind === 'owner'
+                  ? 'Gestor'
+                  : 'Aluno'
+            }
             operatorName={store.authSession.displayName}
             operatorRoleLabel={roleLabel}
             onVerifyPassword={store.verifyOperatorPassword}
             onConfirm={(reason) => {
               if (pendingDelete.kind === 'trainer') {
                 store.deleteTrainer(pendingDelete.id, reason);
+              } else if (pendingDelete.kind === 'owner') {
+                store.deleteOwner(pendingDelete.id, reason);
               } else {
                 store.deleteStudent(pendingDelete.id, reason);
               }

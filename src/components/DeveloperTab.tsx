@@ -27,6 +27,7 @@ import {
   AuditLogEntry,
   CustomAnatomyModels,
   GymTenant,
+  OwnerAccount,
   SaaSConfig,
   SaaSPlanTier,
   Student,
@@ -39,6 +40,7 @@ import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { LoginStudioPanel } from './LoginStudioPanel';
 import { AuditLogPanel } from './AuditLogPanel';
 import { AddressWithCepField } from './AddressWithCepField';
+import { DevOwnersManager } from './DevOwnersManager';
 import { formatCPF, isCompleteCPF, findBySameCPF } from '../utils/cpf';
 import {
   evaluate603010Contrast,
@@ -58,6 +60,19 @@ interface DeveloperTabProps {
   theme: AppThemeConfig;
   onUpdateDevCredentials: (u: string, p: string) => void;
   onUpdateOwnerCredentials: (u: string, p: string) => void;
+  owners?: OwnerAccount[];
+  onAddOwner?: (owner: Omit<OwnerAccount, 'id' | 'createdAtISO'>) => {
+    ok: boolean;
+    error?: string;
+  };
+  onUpdateOwner?: (
+    ownerId: string,
+    patch: Partial<
+      Pick<OwnerAccount, 'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId'>
+    >
+  ) => { ok: boolean; error?: string };
+  onResetOwnerPassword?: (ownerId: string, newPass: string, forceChange: boolean) => void;
+  onDeleteOwner?: (ownerId: string) => void;
   onSelectTrainer: (id: string) => void;
   onAddTrainer: (t: Omit<TrainerAccount, 'id'>) => void;
   onUpdateTrainer: (id: string, patch: Partial<TrainerAccount>) => void;
@@ -191,12 +206,17 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   activeStudent,
   gymName,
   devUsername,
-  devPassword,
-  ownerUsername,
-  ownerPassword,
+  devPassword: _devPassword,
+  ownerUsername: _ownerUsername,
+  ownerPassword: _ownerPassword,
   theme,
   onUpdateDevCredentials,
-  onUpdateOwnerCredentials,
+  onUpdateOwnerCredentials: _onUpdateOwnerCredentials,
+  owners = [],
+  onAddOwner,
+  onUpdateOwner,
+  onResetOwnerPassword,
+  onDeleteOwner,
   onSelectTrainer,
   onAddTrainer,
   onUpdateTrainer,
@@ -222,11 +242,6 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onDeleteGymTenant,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
-  const [devUserEdit, setDevUserEdit] = useState(devUsername);
-  const [devPassEdit, setDevPassEdit] = useState(devPassword);
-  const [ownerUserEdit, setOwnerUserEdit] = useState(ownerUsername);
-  const [ownerPassEdit, setOwnerPassEdit] = useState(ownerPassword);
-  const [credSaved, setCredSaved] = useState(false);
 
   // Create user state (Trainer or Student)
   const [userType, setUserType] = useState<'trainer' | 'student'>('student');
@@ -409,57 +424,20 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
         </p>
       </div>
 
-      {/* Master Credentials Config (Dev + Owner) */}
-      <div className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5" />
-            Senhas Mestras (Dev & Gestor)
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              onUpdateDevCredentials(devUserEdit, devPassEdit);
-              onUpdateOwnerCredentials(ownerUserEdit, ownerPassEdit);
-              setCredSaved(true);
-              setTimeout(() => setCredSaved(false), 1800);
-            }}
-            className="px-2.5 py-1 rounded-lg bg-orange-500 text-black text-[10px] font-black"
-          >
-            {credSaved ? 'Salvo!' : 'Salvar Senhas'}
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="text"
-            value={devUserEdit}
-            onChange={(e) => setDevUserEdit(e.target.value)}
-            placeholder="Usuário Dev"
-            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white"
-          />
-          <input
-            type="text"
-            value={devPassEdit}
-            onChange={(e) => setDevPassEdit(e.target.value)}
-            placeholder="Senha Dev"
-            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-orange-400"
-          />
-          <input
-            type="text"
-            value={ownerUserEdit}
-            onChange={(e) => setOwnerUserEdit(e.target.value)}
-            placeholder="Usuário Gestor"
-            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white"
-          />
-          <input
-            type="text"
-            value={ownerPassEdit}
-            onChange={(e) => setOwnerPassEdit(e.target.value)}
-            placeholder="Senha Gestor"
-            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-orange-400"
-          />
-        </div>
-      </div>
+      {/* Dev Master Password + Full Multi-Owner Manager */}
+      {onAddOwner && onUpdateOwner && onResetOwnerPassword && onDeleteOwner && (
+        <DevOwnersManager
+          devUsername={devUsername}
+          gymName={gymName}
+          gyms={saasConfig.gyms}
+          owners={owners}
+          onUpdateDevCredentials={onUpdateDevCredentials}
+          onAddOwner={onAddOwner}
+          onUpdateOwner={onUpdateOwner}
+          onResetOwnerPassword={onResetOwnerPassword}
+          onDeleteOwner={onDeleteOwner}
+        />
+      )}
 
       {/* Sub-Navigation */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">

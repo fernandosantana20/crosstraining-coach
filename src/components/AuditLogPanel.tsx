@@ -18,7 +18,12 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
 
   const filtered = useMemo(() => {
     if (filter === 'delete') {
-      return logs.filter((l) => l.action === 'delete_student' || l.action === 'delete_trainer');
+      return logs.filter(
+        (l) =>
+          l.action === 'delete_student' ||
+          l.action === 'delete_trainer' ||
+          l.action === 'delete_owner'
+      );
     }
     if (filter === 'password') {
       return logs.filter((l) => l.action === 'reset_password');
@@ -27,7 +32,10 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
   }, [logs, filter]);
 
   const deleteCount = logs.filter(
-    (l) => l.action === 'delete_student' || l.action === 'delete_trainer'
+    (l) =>
+      l.action === 'delete_student' ||
+      l.action === 'delete_trainer' ||
+      l.action === 'delete_owner'
   ).length;
   const resetCount = logs.filter((l) => l.action === 'reset_password').length;
 

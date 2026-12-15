@@ -417,14 +417,28 @@ export interface GymTenant {
   createdAtISO: string;
 }
 
+export interface OwnerAccount {
+  id: string;
+  name: string;
+  username: string;
+  password: string;
+  mustChangePassword?: boolean;
+  cpf?: string;
+  phone?: string;
+  email?: string;
+  gymId: string;
+  gymName: string;
+  createdAtISO: string;
+}
+
 export interface AuditLogEntry {
   id: string;
-  action: 'delete_student' | 'delete_trainer' | 'reset_password';
+  action: 'delete_student' | 'delete_trainer' | 'delete_owner' | 'reset_password';
   actionLabel: string;
   actorRole: AppRole;
   actorName: string;
   actorId: string;
-  targetRole: 'student' | 'trainer';
+  targetRole: 'student' | 'trainer' | 'owner';
   targetName: string;
   targetUsername?: string;
   reason?: string;
@@ -435,6 +449,7 @@ export interface SaaSConfig {
   multiGymEnabled: boolean; // false = Stand-by (single gym mode)
   activeGymId: string;
   gyms: GymTenant[];
+  owners?: OwnerAccount[];
   auditLogs?: AuditLogEntry[];
 }
 

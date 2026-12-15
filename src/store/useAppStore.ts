@@ -16,6 +16,7 @@ import {
   MembershipPlan,
   MembershipStatus,
   MuscleGroup,
+  OwnerAccount,
   PaymentMethod,
   PixConfig,
   SaaSConfig,
@@ -1160,7 +1161,28 @@ export function useAppStore() {
         return { ok: true };
       }
 
-      // 2. Gym Owner / Manager account (all gym permissions, NO Dev Studio)
+      // 2. Gym Owner / Manager accounts (supports multiple owners for multi-gym SaaS + legacy default owner)
+      const uDigitsForOwner = u.replace(/\D/g, '');
+      const ownerList = state.saasConfig.owners || [];
+      const matchedOwner = ownerList.find((o) => {
+        const oCpf = (o.cpf || '').replace(/\D/g, '');
+        const userMatch =
+          o.username.toLowerCase() === u ||
+          (uDigitsForOwner.length === 11 && oCpf === uDigitsForOwner);
+        return userMatch && verifyPasswordSync(p, o.password);
+      });
+      if (matchedOwner) {
+        setState((prev) => ({
+          ...prev,
+          authSession: {
+            role: 'owner',
+            userId: matchedOwner.id,
+            displayName: matchedOwner.name || prev.profile.name || 'Proprietário',
+          },
+        }));
+        return { ok: true };
+      }
+
       if (u === state.ownerUsername.toLowerCase() && verifyPasswordSync(p, state.ownerPassword)) {
         setState((prev) => ({
           ...prev,
@@ -1223,6 +1245,205 @@ export function useAppStore() {
     setState((prev) => ({ ...prev, authSession: null }));
   }, []);
 
+  const getEffectiveOwners = (prev: PersistedState): OwnerAccount[] => {
+    if (prev.saasConfig.owners && prev.saasConfig.owners.length > 0) {
+      return prev.saasConfig.owners;
+    }
+    return [
+      {
+        id: 'owner-root',
+        name: prev.profile.name || 'Proprietário',
+        username: prev.ownerUsername,
+        password: prev.ownerPassword,
+        mustChangePassword: false,
+        gymId: prev.saasConfig.activeGymId || 'gym-default',
+        gymName: prev.profile.gymName || 'CrossTraining Arena',
+        createdAtISO: new Date().toISOString(),
+      },
+    ];
+  };
+
+  const addOwner = useCallback(
+    (
+      owner: Omit<OwnerAccount, 'id' | 'createdAtISO'>
+    ): { ok: boolean; error?: string } => {
+      const cleanUser = owner.username.trim().toLowerCase();
+      const cleanPass = owner.password.trim();
+      if (!owner.name.trim() || !cleanUser || cleanPass.length < 4) {
+        return { ok: false, error: 'Informe nome, login e senha (mín. 4 caracteres).' };
+      }
+      const existingOwners = getEffectiveOwners(state);
+      const userTaken =
+        cleanUser === state.devUsername.toLowerCase() ||
+        existingOwners.some((o) => o.username.toLowerCase() === cleanUser) ||
+        state.trainers.some((t) => t.username.toLowerCase() === cleanUser) ||
+        state.students.some((s) => s.username.toLowerCase() === cleanUser);
+      if (userTaken) {
+        return {
+          ok: false,
+          error: `O login "@${cleanUser}" já está em uso. Escolha outro usuário exclusivo.`,
+        };
+      }
+
+      const created: OwnerAccount = {
+        ...owner,
+        id: `owner-${Date.now()}`,
+        name: owner.name.trim(),
+        username: cleanUser,
+        password: hashPasswordSync(cleanPass),
+        mustChangePassword: owner.mustChangePassword ?? true,
+        gymId: owner.gymId || state.saasConfig.activeGymId || 'gym-default',
+        gymName: owner.gymName.trim() || state.profile.gymName,
+        createdAtISO: new Date().toISOString(),
+      };
+
+      setState((prev) => {
+        const list = getEffectiveOwners(prev);
+        const nextSaas: SaaSConfig = {
+          ...prev.saasConfig,
+          owners: [created, ...list],
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          gymClasses: prev.gymClasses,
+          saasConfig: nextSaas,
+        });
+        return { ...prev, saasConfig: nextSaas };
+      });
+      return { ok: true };
+    },
+    [state, syncAppSettingsToCloud]
+  );
+
+  const updateOwner = useCallback(
+    (
+      ownerId: string,
+      patch: Partial<Pick<OwnerAccount, 'name' | 'username' | 'cpf' | 'phone' | 'email' | 'gymName' | 'gymId'>>
+    ): { ok: boolean; error?: string } => {
+      const cleanUser = patch.username ? patch.username.trim().toLowerCase() : undefined;
+      if (cleanUser) {
+        const existingOwners = getEffectiveOwners(state);
+        const taken =
+          cleanUser === state.devUsername.toLowerCase() ||
+          existingOwners.some((o) => o.id !== ownerId && o.username.toLowerCase() === cleanUser) ||
+          state.trainers.some((t) => t.username.toLowerCase() === cleanUser) ||
+          state.students.some((s) => s.username.toLowerCase() === cleanUser);
+        if (taken) {
+          return { ok: false, error: `O login "@${cleanUser}" já está em uso por outro usuário.` };
+        }
+      }
+
+      setState((prev) => {
+        const list = getEffectiveOwners(prev);
+        const nextOwners = list.map((o) =>
+          o.id === ownerId
+            ? {
+                ...o,
+                ...patch,
+                ...(cleanUser ? { username: cleanUser } : {}),
+                ...(patch.name ? { name: patch.name.trim() } : {}),
+              }
+            : o
+        );
+        const isRoot = ownerId === 'owner-root';
+        const nextProfile = isRoot
+          ? {
+              ...prev.profile,
+              ...(patch.name ? { name: patch.name.trim() } : {}),
+              ...(patch.gymName ? { gymName: patch.gymName.trim() } : {}),
+            }
+          : prev.profile;
+        const nextSaas: SaaSConfig = { ...prev.saasConfig, owners: nextOwners };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: nextProfile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          gymClasses: prev.gymClasses,
+          saasConfig: nextSaas,
+        });
+        return {
+          ...prev,
+          profile: nextProfile,
+          ownerUsername: isRoot && cleanUser ? cleanUser : prev.ownerUsername,
+          saasConfig: nextSaas,
+        };
+      });
+      return { ok: true };
+    },
+    [state, syncAppSettingsToCloud]
+  );
+
+  const resetOwnerPassword = useCallback(
+    (ownerId: string, newPassword: string, forceChangeOnNextLogin = false) => {
+      const clean = newPassword.trim();
+      if (clean.length < 4) return;
+      const hashed = hashPasswordSync(clean);
+      setState((prev) => {
+        const list = getEffectiveOwners(prev);
+        const target = list.find((o) => o.id === ownerId);
+        const nextOwners = list.map((o) =>
+          o.id === ownerId
+            ? { ...o, password: hashed, mustChangePassword: forceChangeOnNextLogin }
+            : o
+        );
+        const withOwners: PersistedState = {
+          ...prev,
+          saasConfig: { ...prev.saasConfig, owners: nextOwners },
+        };
+        const nextSaas = target
+          ? appendAudit(withOwners, {
+              action: 'reset_password',
+              actionLabel: 'Alterou Senha de Gestor',
+              targetRole: 'owner',
+              targetName: target.name,
+              targetUsername: target.username,
+            })
+          : withOwners.saasConfig;
+        const isRoot = ownerId === 'owner-root';
+        return {
+          ...prev,
+          ownerPassword: isRoot ? hashed : prev.ownerPassword,
+          saasConfig: nextSaas,
+        };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const deleteOwner = useCallback(
+    (ownerId: string, reason?: string) => {
+      setState((prev) => {
+        const list = getEffectiveOwners(prev);
+        if (list.length <= 1) return prev;
+        const target = list.find((o) => o.id === ownerId);
+        const remaining = list.filter((o) => o.id !== ownerId);
+        const withRemaining: PersistedState = {
+          ...prev,
+          saasConfig: { ...prev.saasConfig, owners: remaining },
+        };
+        const nextSaas = target
+          ? appendAudit(withRemaining, {
+              action: 'delete_owner',
+              actionLabel: 'Excluiu Gestor',
+              targetRole: 'owner',
+              targetName: target.name,
+              targetUsername: target.username,
+              reason,
+            })
+          : withRemaining.saasConfig;
+        return {
+          ...prev,
+          saasConfig: nextSaas,
+        };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
   const updateDevCredentials = useCallback((username: string, password: string) => {
     if (!username.trim() || password.trim().length < 4) return;
     setState((prev) => ({
@@ -1232,14 +1453,34 @@ export function useAppStore() {
     }));
   }, []);
 
-  const updateOwnerCredentials = useCallback((username: string, password: string) => {
-    if (!username.trim() || password.trim().length < 4) return;
-    setState((prev) => ({
-      ...prev,
-      ownerUsername: username.trim().toLowerCase(),
-      ownerPassword: hashPasswordSync(password.trim()),
-    }));
-  }, []);
+  const updateOwnerCredentials = useCallback(
+    (username: string, password: string) => {
+      if (!username.trim() || password.trim().length < 4) return;
+      const cleanUser = username.trim().toLowerCase();
+      const hashed = hashPasswordSync(password.trim());
+      setState((prev) => {
+        const list = getEffectiveOwners(prev).map((o) =>
+          o.id === 'owner-root' ? { ...o, username: cleanUser, password: hashed } : o
+        );
+        const nextSaas: SaaSConfig = { ...prev.saasConfig, owners: list };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          gymClasses: prev.gymClasses,
+          saasConfig: nextSaas,
+        });
+        return {
+          ...prev,
+          ownerUsername: cleanUser,
+          ownerPassword: hashed,
+          saasConfig: nextSaas,
+        };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
 
   const dismissImportBanner = useCallback(() => setImportBanner(null), []);
 
@@ -1334,7 +1575,9 @@ export function useAppStore() {
         return verifyPasswordSync(p, state.devPassword);
       }
       if (state.authSession.role === 'owner') {
-        return verifyPasswordSync(p, state.ownerPassword);
+        const list = getEffectiveOwners(state);
+        const ow = list.find((o) => o.id === state.authSession?.userId);
+        return ow ? verifyPasswordSync(p, ow.password) : verifyPasswordSync(p, state.ownerPassword);
       }
       if (state.authSession.role === 'trainer') {
         const tr = state.trainers.find((t) => t.id === state.authSession?.userId);
@@ -1673,9 +1916,11 @@ export function useAppStore() {
         resetStudentPassword(state.authSession.userId, clean, false);
       } else if (state.authSession.role === 'trainer') {
         resetTrainerPassword(state.authSession.userId, clean, false);
+      } else if (state.authSession.role === 'owner') {
+        resetOwnerPassword(state.authSession.userId, clean, false);
       }
     },
-    [state.authSession, resetStudentPassword, resetTrainerPassword]
+    [state.authSession, resetStudentPassword, resetTrainerPassword, resetOwnerPassword]
   );
 
   const updateStudentAvatar = useCallback(
@@ -2877,8 +3122,12 @@ export function useAppStore() {
       const tr = state.trainers.find((t) => t.id === state.authSession!.userId);
       return Boolean(tr?.mustChangePassword);
     }
+    if (state.authSession.role === 'owner') {
+      const ow = (state.saasConfig.owners || []).find((o) => o.id === state.authSession!.userId);
+      return Boolean(ow?.mustChangePassword);
+    }
     return false;
-  }, [state.authSession, state.students, state.trainers]);
+  }, [state.authSession, state.students, state.trainers, state.saasConfig.owners]);
 
   const activePlan =
     state.plans.find((p) => p.id === state.activePlanId) || state.plans[0];
@@ -2904,6 +3153,11 @@ export function useAppStore() {
     completeFirstLoginPasswordChange,
     updateDevCredentials,
     updateOwnerCredentials,
+    owners: getEffectiveOwners(state),
+    addOwner,
+    updateOwner,
+    resetOwnerPassword,
+    deleteOwner,
     setActiveTrainerId,
     addTrainer,
     updateTrainer,

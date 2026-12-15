@@ -4,7 +4,7 @@ import { AlertTriangle, Eye, EyeOff, Lock, Trash2, X } from 'lucide-react';
 interface ConfirmDeleteUserModalProps {
   targetName: string;
   targetUsername?: string;
-  targetRoleLabel: 'Aluno' | 'Treinador';
+  targetRoleLabel: 'Aluno' | 'Treinador' | 'Gestor';
   operatorName: string;
   operatorRoleLabel: string;
   onVerifyPassword: (password: string) => boolean;
