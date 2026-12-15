@@ -20,9 +20,11 @@ import {
   Download,
   Printer,
   MessageCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AnamnesisRecord,
+  AuditLogEntry,
   BillingCycle,
   ClassModality,
   GymClassSession,
@@ -37,6 +39,7 @@ import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { AnamnesisModal } from './AnamnesisModal';
+import { AuditLogPanel } from './AuditLogPanel';
 import { generatePixPayload } from '../utils/pix';
 import {
   MembershipModal,
@@ -89,6 +92,7 @@ interface OwnerTabProps {
   onAssignStudentTrainer: (studentId: string, trainerId: string) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
+  auditLogs?: AuditLogEntry[];
   onResetStudentPassword: (studentId: string, newPass: string, forceChange: boolean) => void;
   onResetTrainerPassword: (trainerId: string, newPass: string, forceChange: boolean) => void;
   onUpdateMembershipPlan: (
@@ -153,6 +157,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onAssignStudentTrainer,
   onUpdateStudentAvatar,
   onDeleteStudent,
+  auditLogs = [],
   onResetStudentPassword,
   onResetTrainerPassword,
   onUpdateMembershipPlan,
@@ -162,7 +167,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onUpdateStudentMembershipSettings,
   onPreviewStudent,
 }) => {
-  const [ownerSection, setOwnerSection] = useState<'team' | 'plans' | 'classes'>('team');
+  const [ownerSection, setOwnerSection] = useState<'team' | 'plans' | 'classes' | 'audit'>('team');
   const [anamnesisStudent, setAnamnesisStudent] = useState<Student | null>(null);
   const [clsTitle, setClsTitle] = useState('');
   const [clsModality, setClsModality] = useState<ClassModality>('CrossTraining');
@@ -408,11 +413,11 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
       </div>
 
       {/* Section Switcher */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
         <button
           type="button"
           onClick={() => setOwnerSection('team')}
-          className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+          className={`py-2 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
             ownerSection === 'team'
               ? 'bg-orange-500 text-black'
               : 'text-neutral-400 hover:text-white'
@@ -424,30 +429,44 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
         <button
           type="button"
           onClick={() => setOwnerSection('plans')}
-          className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+          className={`py-2 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
             ownerSection === 'plans'
               ? 'bg-orange-500 text-black'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
           <CreditCard className="w-3.5 h-3.5 shrink-0" />
-          Planos
+          Financeiro
         </button>
         <button
           type="button"
           onClick={() => setOwnerSection('classes')}
-          className={`py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+          className={`py-2 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
             ownerSection === 'classes'
               ? 'bg-orange-500 text-black'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
           <Flame className="w-3.5 h-3.5 shrink-0" />
-          Aulas/WOD
+          Aulas
+        </button>
+        <button
+          type="button"
+          onClick={() => setOwnerSection('audit')}
+          className={`py-2 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+            ownerSection === 'audit'
+              ? 'bg-orange-500 text-black'
+              : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+          Auditoria
         </button>
       </div>
 
-      {ownerSection === 'classes' ? (
+      {ownerSection === 'audit' ? (
+        <AuditLogPanel logs={auditLogs} />
+      ) : ownerSection === 'classes' ? (
         <div className="space-y-4">
           <form
             onSubmit={handleCreateClass}

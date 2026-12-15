@@ -20,9 +20,11 @@ import {
   TrendingUp,
   Copy,
   Megaphone,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AppThemeConfig,
+  AuditLogEntry,
   CustomAnatomyModels,
   GymTenant,
   SaaSConfig,
@@ -35,6 +37,7 @@ import { ImageEditorModal } from './ImageEditorModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { EditStudentModal, EditTrainerModal } from './EditUserModal';
 import { LoginStudioPanel } from './LoginStudioPanel';
+import { AuditLogPanel } from './AuditLogPanel';
 import { formatCPF, isCompleteCPF } from '../utils/cpf';
 import {
   evaluate603010Contrast,
@@ -69,6 +72,7 @@ interface DeveloperTabProps {
   onUpdateStudent: (studentId: string, patch: Partial<Student>) => void;
   onUpdateStudentAvatar: (studentId: string, url: string | undefined) => void;
   onDeleteStudent: (id: string) => void;
+  auditLogs?: AuditLogEntry[];
   onResetStudentPassword: (studentId: string, newPass: string, forceChange: boolean) => void;
   onResetTrainerPassword: (trainerId: string, newPass: string, forceChange: boolean) => void;
   onUpdateGymName: (name: string) => void;
@@ -83,7 +87,7 @@ interface DeveloperTabProps {
   onDeleteGymTenant: (gymId: string) => void;
 }
 
-type DevSection = 'users' | 'visual' | 'login' | 'anatomy' | 'saas';
+type DevSection = 'users' | 'visual' | 'login' | 'anatomy' | 'saas' | 'audit';
 
 const SAAS_TIERS: {
   id: SaaSPlanTier;
@@ -202,6 +206,7 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   onUpdateStudent,
   onUpdateStudentAvatar,
   onDeleteStudent,
+  auditLogs = [],
   onResetStudentPassword,
   onResetTrainerPassword,
   onUpdateGymName,
@@ -432,13 +437,14 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
       </div>
 
       {/* Sub-Navigation */}
-      <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl bg-neutral-950 border border-neutral-800">
         {[
           { id: 'users' as DevSection, label: 'Usuários', icon: Users },
           { id: 'visual' as DevSection, label: 'Visual', icon: Palette },
           { id: 'login' as DevSection, label: 'Login', icon: Lock },
           { id: 'anatomy' as DevSection, label: '3D', icon: ImageIcon },
           { id: 'saas' as DevSection, label: 'SaaS', icon: Building2 },
+          { id: 'audit' as DevSection, label: 'Auditoria', icon: ShieldCheck },
         ].map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
@@ -457,6 +463,9 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
           );
         })}
       </div>
+
+      {/* ================= SECTION: AUDIT LOG ================= */}
+      {section === 'audit' && <AuditLogPanel logs={auditLogs} />}
 
       {/* ================= SECTION: LOGIN STUDIO ================= */}
       {section === 'login' && (

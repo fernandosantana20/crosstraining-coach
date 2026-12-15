@@ -19,6 +19,7 @@ import { useAppStore } from './store/useAppStore';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePasswordScreen } from './components/ChangePasswordScreen';
 import { InstallPwaButton } from './components/InstallPwaButton';
+import { ConfirmDeleteUserModal } from './components/ConfirmDeleteUserModal';
 
 // Code-split heavy role tabs & modals so mobile users only download what their role uses
 const DeveloperTab = lazy(() =>
@@ -70,6 +71,12 @@ export default function App() {
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [sharingStudent, setSharingStudent] = useState<Student | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: 'student' | 'trainer';
+    id: string;
+    name: string;
+    username?: string;
+  } | null>(null);
   const [runningWorkout, setRunningWorkout] = useState<{
     studentId: string;
     studentName: string;
@@ -198,31 +205,53 @@ export default function App() {
 
   const recovery = store.getMuscleRecovery();
 
+  const requestDeleteStudent = (studentId: string) => {
+    const target = store.students.find((s) => s.id === studentId);
+    if (!target) return;
+    setPendingDelete({
+      kind: 'student',
+      id: target.id,
+      name: target.name,
+      username: target.username,
+    });
+  };
+
+  const requestDeleteTrainer = (trainerId: string) => {
+    const target = store.trainers.find((t) => t.id === trainerId);
+    if (!target) return;
+    setPendingDelete({
+      kind: 'trainer',
+      id: target.id,
+      name: target.name,
+      username: target.username,
+    });
+  };
+
   const navItems: {
     id: AppTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = isDevMode
     ? [
-        { id: 'dev', label: 'Dev Studio', icon: Code2 },
+        { id: 'dev', label: 'Dev', icon: Code2 },
         { id: 'owner', label: 'Gestão', icon: Building2 },
-        { id: 'trainer', label: 'Treinador', icon: Users },
+        { id: 'trainer', label: 'Treinos', icon: Users },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
         { id: 'profile', label: 'Perfil', icon: User },
       ]
     : effectiveRole === 'owner'
     ? [
         { id: 'owner', label: 'Gestão', icon: Building2 },
-        { id: 'trainer', label: 'Treinador', icon: Users },
+        { id: 'trainer', label: 'Treinos', icon: Users },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
         { id: 'progress', label: 'Evolução', icon: BarChart3 },
         { id: 'profile', label: 'Perfil', icon: User },
       ]
     : effectiveRole === 'trainer'
     ? [
-        { id: 'trainer', label: 'Treinador', icon: Users },
+        { id: 'trainer', label: 'Alunos', icon: Users },
+        { id: 'workouts', label: 'Ficha Ativa', icon: ClipboardList },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
-        { id: 'workouts', label: 'Treinos', icon: ClipboardList },
         { id: 'progress', label: 'Evolução', icon: BarChart3 },
         { id: 'profile', label: 'Perfil', icon: User },
       ]
@@ -230,7 +259,7 @@ export default function App() {
         { id: 'workouts', label: 'Meu Treino', icon: ClipboardList },
         { id: 'exercises', label: 'Exercícios', icon: Dumbbell },
         { id: 'progress', label: 'Evolução', icon: BarChart3 },
-        { id: 'profile', label: 'Perfil', icon: User },
+        { id: 'profile', label: 'Meu Perfil', icon: User },
       ];
 
   const roleLabel = isPreviewingStudent
@@ -400,13 +429,14 @@ export default function App() {
               onSelectTrainer={store.setActiveTrainerId}
               onAddTrainer={store.addTrainer}
               onUpdateTrainer={store.updateTrainer}
-              onDeleteTrainer={store.deleteTrainer}
+              onDeleteTrainer={requestDeleteTrainer}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
               onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudent={store.updateStudent}
               onUpdateStudentAvatar={store.updateStudentAvatar}
-              onDeleteStudent={store.deleteStudent}
+              onDeleteStudent={requestDeleteStudent}
+              auditLogs={store.auditLogs}
               onResetStudentPassword={store.resetStudentPassword}
               onResetTrainerPassword={store.resetTrainerPassword}
               onUpdateGymName={(gymName) => store.updateProfile({ gymName })}
@@ -445,13 +475,14 @@ export default function App() {
               onSelectTrainer={store.setActiveTrainerId}
               onAddTrainer={store.addTrainer}
               onUpdateTrainer={store.updateTrainer}
-              onDeleteTrainer={store.deleteTrainer}
+              onDeleteTrainer={requestDeleteTrainer}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
               onUpdateStudent={store.updateStudent}
               onAssignStudentTrainer={store.assignStudentTrainer}
               onUpdateStudentAvatar={store.updateStudentAvatar}
-              onDeleteStudent={store.deleteStudent}
+              onDeleteStudent={requestDeleteStudent}
+              auditLogs={store.auditLogs}
               onResetStudentPassword={store.resetStudentPassword}
               onResetTrainerPassword={store.resetTrainerPassword}
               onUpdateMembershipPlan={store.updateMembershipPlan}
@@ -478,7 +509,7 @@ export default function App() {
               studentSessions={store.activeStudentSessions}
               onSelectStudent={store.setActiveStudentId}
               onAddStudent={store.addStudent}
-              onDeleteStudent={store.deleteStudent}
+              onDeleteStudent={requestDeleteStudent}
               onUpdateStudent={store.updateStudent}
               onSaveAnamnesis={store.saveStudentAnamnesis}
               onShareStudent={setSharingStudent}
@@ -741,6 +772,27 @@ export default function App() {
           />
         )}
           </Suspense>
+
+        {/* Secure Password-Confirmed Delete Modal + Audit Trail */}
+        {pendingDelete && (
+          <ConfirmDeleteUserModal
+            targetName={pendingDelete.name}
+            targetUsername={pendingDelete.username}
+            targetRoleLabel={pendingDelete.kind === 'trainer' ? 'Treinador' : 'Aluno'}
+            operatorName={store.authSession.displayName}
+            operatorRoleLabel={roleLabel}
+            onVerifyPassword={store.verifyOperatorPassword}
+            onConfirm={(reason) => {
+              if (pendingDelete.kind === 'trainer') {
+                store.deleteTrainer(pendingDelete.id, reason);
+              } else {
+                store.deleteStudent(pendingDelete.id, reason);
+              }
+              setPendingDelete(null);
+            }}
+            onClose={() => setPendingDelete(null)}
+          />
+        )}
       </div>
     </div>
   );

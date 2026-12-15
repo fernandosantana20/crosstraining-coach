@@ -124,6 +124,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [showAnamnesis, setShowAnamnesis] = useState(false);
   const [showAiGenerator, setShowAiGenerator] = useState(false);
+  const [trainerSection, setTrainerSection] = useState<'ficha' | 'ciclo' | 'feedbacks'>('ficha');
   const [showNewSplit, setShowNewSplit] = useState(false);
   const [newSplitTitle, setNewSplitTitle] = useState('');
   const [showFullWorkoutOverview, setShowFullWorkoutOverview] = useState(false);
@@ -459,8 +460,58 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
           </div>
         )}
 
+        {/* Intuitive 3-Tab Sub-Menu for this Student */}
+        {(() => {
+          const fbCount = studentSessions.filter(
+            (s) => s.rpe !== undefined || s.feeling || s.feedbackNote
+          ).length;
+          return (
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-black border border-neutral-800">
+              <button
+                type="button"
+                onClick={() => setTrainerSection('ficha')}
+                className={`py-2 px-1.5 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+                  trainerSection === 'ficha'
+                    ? 'bg-orange-500 text-black'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                <Dumbbell className="w-3.5 h-3.5 shrink-0" />
+                Montar Ficha
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrainerSection('ciclo');
+                  setShowWeeklyCycle(true);
+                }}
+                className={`py-2 px-1.5 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+                  trainerSection === 'ciclo'
+                    ? 'bg-orange-500 text-black'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                Ciclo Semanal
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrainerSection('feedbacks')}
+                className={`py-2 px-1.5 rounded-xl text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 transition-all ${
+                  trainerSection === 'feedbacks'
+                    ? 'bg-orange-500 text-black'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                Feedbacks{fbCount > 0 ? ` (${fbCount})` : ''}
+              </button>
+            </div>
+          );
+        })()}
+
         {/* AI Smart Workout Generator Banner (100% Free) */}
-        {onApplyGeneratedPlan && (
+        {trainerSection === 'ficha' && onApplyGeneratedPlan && (
           <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-500/15 via-neutral-900 to-neutral-900 border border-orange-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2 flex-wrap">
@@ -489,7 +540,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
         )}
 
         {/* National Gym Presets (A / B / C / D / E) with Instant Live Preview */}
-        {onApplyPresetSplits && (() => {
+        {trainerSection === 'ficha' && onApplyPresetSplits && (() => {
           const previewPreset = previewPresetLetter
             ? NATIONAL_GYM_PRESETS.find((p) => p.letter === previewPresetLetter) || null
             : null;
@@ -726,7 +777,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
             )}
 
             {/* Weekly Repeating Cycle Editor (Mon-Sun) */}
-            {onUpdateWeeklySchedule && (activeStudent.workoutSplits?.length || 0) > 0 && (() => {
+            {trainerSection === 'ciclo' && onUpdateWeeklySchedule && (activeStudent.workoutSplits?.length || 0) > 0 && (() => {
               const splits = activeStudent.workoutSplits || [];
               const schedule = activeStudent.weeklySchedule || {};
               const configuredDays = WEEKDAYS.filter(
@@ -976,11 +1027,22 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
       </div>
 
       {/* Recent Post-Workout Feedbacks from this Student */}
-      {(() => {
+      {trainerSection === 'feedbacks' && (() => {
         const feedbacks = studentSessions.filter(
           (s) => s.rpe !== undefined || s.feeling || s.feedbackNote
         );
-        if (feedbacks.length === 0) return null;
+        if (feedbacks.length === 0) {
+          return (
+            <div className="p-5 rounded-3xl bg-neutral-950 border border-neutral-800 text-center space-y-1">
+              <p className="text-xs font-bold text-neutral-300">
+                Nenhum feedback pós-treino de {activeStudent.name.split(' ')[0]} ainda.
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                Assim que o aluno finalizar um treino e responder o PSE (1–10) ou comentário, aparecerá aqui.
+              </p>
+            </div>
+          );
+        }
         const feelingLabel = (f?: WorkoutSession['feeling']) =>
           f === 'otimo'
             ? 'Ótimo'

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   AnamnesisRecord,
   AppThemeConfig,
+  AuditLogEntry,
   AuthSession,
   BillingCycle,
   BodyAssessment,
@@ -1229,25 +1230,87 @@ export function useAppStore() {
     [syncTrainerToCloud]
   );
 
-  const deleteTrainer = useCallback((trainerId: string) => {
-    setState((prev) => {
-      if (prev.trainers.length <= 1) return prev;
-      const remaining = prev.trainers.filter((t) => t.id !== trainerId);
-      const fallbackTrainerId = remaining[0].id;
-      return {
-        ...prev,
-        trainers: remaining,
-        activeTrainerId:
-          prev.activeTrainerId === trainerId ? fallbackTrainerId : prev.activeTrainerId,
-        students: prev.students.map((s) =>
-          s.trainerId === trainerId ? { ...s, trainerId: fallbackTrainerId } : s
-        ),
-      };
+  const appendAudit = (
+    prev: PersistedState,
+    entry: Omit<AuditLogEntry, 'id' | 'actorRole' | 'actorName' | 'actorId' | 'createdAtISO'>
+  ): SaaSConfig => {
+    const actor = prev.authSession;
+    const fullEntry: AuditLogEntry = {
+      id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      actorRole: actor?.role || 'owner',
+      actorName: actor?.displayName || 'Sistema',
+      actorId: actor?.userId || 'system',
+      createdAtISO: new Date().toISOString(),
+      ...entry,
+    };
+    const nextSaas: SaaSConfig = {
+      ...prev.saasConfig,
+      auditLogs: [fullEntry, ...(prev.saasConfig.auditLogs || [])].slice(0, 200),
+    };
+    syncAppSettingsToCloud({
+      theme: prev.theme,
+      profile: prev.profile,
+      membershipPlans: prev.membershipPlans,
+      pixConfig: prev.pixConfig,
+      gymClasses: prev.gymClasses,
+      saasConfig: nextSaas,
     });
-    if (supabase) {
-      supabase.from('trainers').delete().eq('id', trainerId).then(() => {});
-    }
-  }, []);
+    return nextSaas;
+  };
+
+  const verifyOperatorPassword = useCallback(
+    (rawPassword: string): boolean => {
+      const p = rawPassword.trim();
+      if (!p || !state.authSession) return false;
+      if (state.authSession.role === 'developer') {
+        return verifyPasswordSync(p, state.devPassword);
+      }
+      if (state.authSession.role === 'owner') {
+        return verifyPasswordSync(p, state.ownerPassword);
+      }
+      if (state.authSession.role === 'trainer') {
+        const tr = state.trainers.find((t) => t.id === state.authSession?.userId);
+        return tr ? verifyPasswordSync(p, tr.password) : false;
+      }
+      return false;
+    },
+    [state.authSession, state.devPassword, state.ownerPassword, state.trainers]
+  );
+
+  const deleteTrainer = useCallback(
+    (trainerId: string, reason?: string) => {
+      setState((prev) => {
+        if (prev.trainers.length <= 1) return prev;
+        const target = prev.trainers.find((t) => t.id === trainerId);
+        const remaining = prev.trainers.filter((t) => t.id !== trainerId);
+        const fallbackTrainerId = remaining[0].id;
+        const nextSaas = target
+          ? appendAudit(prev, {
+              action: 'delete_trainer',
+              actionLabel: 'Excluiu Treinador',
+              targetRole: 'trainer',
+              targetName: target.name,
+              targetUsername: target.username,
+              reason,
+            })
+          : prev.saasConfig;
+        return {
+          ...prev,
+          saasConfig: nextSaas,
+          trainers: remaining,
+          activeTrainerId:
+            prev.activeTrainerId === trainerId ? fallbackTrainerId : prev.activeTrainerId,
+          students: prev.students.map((s) =>
+            s.trainerId === trainerId ? { ...s, trainerId: fallbackTrainerId } : s
+          ),
+        };
+      });
+      if (supabase) {
+        supabase.from('trainers').delete().eq('id', trainerId).then(() => {});
+      }
+    },
+    [syncAppSettingsToCloud]
+  );
 
   const addStudent = useCallback(
     (
@@ -1488,10 +1551,19 @@ export function useAppStore() {
         );
         const updated = nextStudents.find((s) => s.id === studentId);
         if (updated) syncStudentToCloud(updated);
-        return { ...prev, students: nextStudents };
+        const nextSaas = updated
+          ? appendAudit(prev, {
+              action: 'reset_password',
+              actionLabel: 'Redefiniu Senha de Aluno',
+              targetRole: 'student',
+              targetName: updated.name,
+              targetUsername: updated.username,
+            })
+          : prev.saasConfig;
+        return { ...prev, saasConfig: nextSaas, students: nextStudents };
       });
     },
-    [syncStudentToCloud]
+    [syncStudentToCloud, syncAppSettingsToCloud]
   );
 
   const resetTrainerPassword = useCallback(
@@ -1507,10 +1579,19 @@ export function useAppStore() {
         );
         const updated = nextTrainers.find((t) => t.id === trainerId);
         if (updated) syncTrainerToCloud(updated);
-        return { ...prev, trainers: nextTrainers };
+        const nextSaas = updated
+          ? appendAudit(prev, {
+              action: 'reset_password',
+              actionLabel: 'Redefiniu Senha de Treinador',
+              targetRole: 'trainer',
+              targetName: updated.name,
+              targetUsername: updated.username,
+            })
+          : prev.saasConfig;
+        return { ...prev, saasConfig: nextSaas, trainers: nextTrainers };
       });
     },
-    [syncTrainerToCloud]
+    [syncTrainerToCloud, syncAppSettingsToCloud]
   );
 
   const completeFirstLoginPasswordChange = useCallback(
@@ -1581,21 +1662,36 @@ export function useAppStore() {
     [syncStudentToCloud]
   );
 
-  const deleteStudent = useCallback((studentId: string) => {
-    setState((prev) => {
-      if (prev.students.length <= 1) return prev;
-      const remaining = prev.students.filter((s) => s.id !== studentId);
-      return {
-        ...prev,
-        students: remaining,
-        activeStudentId:
-          prev.activeStudentId === studentId ? remaining[0].id : prev.activeStudentId,
-      };
-    });
-    if (supabase) {
-      supabase.from('students').delete().eq('id', studentId).then(() => {});
-    }
-  }, []);
+  const deleteStudent = useCallback(
+    (studentId: string, reason?: string) => {
+      setState((prev) => {
+        if (prev.students.length <= 1) return prev;
+        const target = prev.students.find((s) => s.id === studentId);
+        const remaining = prev.students.filter((s) => s.id !== studentId);
+        const nextSaas = target
+          ? appendAudit(prev, {
+              action: 'delete_student',
+              actionLabel: 'Excluiu Aluno',
+              targetRole: 'student',
+              targetName: target.name,
+              targetUsername: target.username,
+              reason,
+            })
+          : prev.saasConfig;
+        return {
+          ...prev,
+          saasConfig: nextSaas,
+          students: remaining,
+          activeStudentId:
+            prev.activeStudentId === studentId ? remaining[0].id : prev.activeStudentId,
+        };
+      });
+      if (supabase) {
+        supabase.from('students').delete().eq('id', studentId).then(() => {});
+      }
+    },
+    [syncAppSettingsToCloud]
+  );
 
   const updateStudentWorkoutTitle = useCallback(
     (studentId: string, title: string) => {
@@ -2739,6 +2835,8 @@ export function useAppStore() {
     addTrainer,
     updateTrainer,
     deleteTrainer,
+    verifyOperatorPassword,
+    auditLogs: state.saasConfig.auditLogs || [],
     setActiveStudentId,
     addStudent,
     assignStudentTrainer,

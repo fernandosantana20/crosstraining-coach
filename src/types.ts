@@ -417,10 +417,25 @@ export interface GymTenant {
   createdAtISO: string;
 }
 
+export interface AuditLogEntry {
+  id: string;
+  action: 'delete_student' | 'delete_trainer' | 'reset_password';
+  actionLabel: string;
+  actorRole: AppRole;
+  actorName: string;
+  actorId: string;
+  targetRole: 'student' | 'trainer';
+  targetName: string;
+  targetUsername?: string;
+  reason?: string;
+  createdAtISO: string;
+}
+
 export interface SaaSConfig {
   multiGymEnabled: boolean; // false = Stand-by (single gym mode)
   activeGymId: string;
   gyms: GymTenant[];
+  auditLogs?: AuditLogEntry[];
 }
 
 export interface StudentVideoPermissions {
