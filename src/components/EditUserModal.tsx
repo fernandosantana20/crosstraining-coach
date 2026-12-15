@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Pencil, X, Check } from 'lucide-react';
 import { Student, TrainerAccount } from '../types';
-import { formatCPF, isCompleteCPF } from '../utils/cpf';
+import { formatCPF, isCompleteCPF, findBySameCPF } from '../utils/cpf';
 import { AddressWithCepField } from './AddressWithCepField';
 
 interface EditStudentModalProps {
   student: Student;
   trainers?: TrainerAccount[];
+  existingStudents?: Student[];
   canReassignTrainer?: boolean;
   showVideoPermissions?: boolean;
   onSave: (
@@ -34,6 +35,7 @@ interface EditStudentModalProps {
 export const EditStudentModal: React.FC<EditStudentModalProps> = ({
   student,
   trainers = [],
+  existingStudents = [],
   canReassignTrainer = false,
   showVideoPermissions = false,
   onSave,
@@ -63,6 +65,13 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
     if (!name.trim()) return;
     if (!isCompleteCPF(cpf)) {
       setCpfError('Informe um CPF válido (11 dígitos).');
+      return;
+    }
+    const dupStudent = findBySameCPF(existingStudents, cpf, student.id);
+    if (dupStudent) {
+      setCpfError(
+        `Este CPF já pertence ao aluno ${dupStudent.name}. Não é permitido ter dois alunos com o mesmo CPF.`
+      );
       return;
     }
     setCpfError(null);
@@ -314,6 +323,7 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
 
 interface EditTrainerModalProps {
   trainer: TrainerAccount;
+  existingTrainers?: TrainerAccount[];
   onSave: (
     patch: Partial<
       Pick<TrainerAccount, 'name' | 'username' | 'specialty' | 'cref' | 'cpf' | 'birthDate' | 'address'>
@@ -324,6 +334,7 @@ interface EditTrainerModalProps {
 
 export const EditTrainerModal: React.FC<EditTrainerModalProps> = ({
   trainer,
+  existingTrainers = [],
   onSave,
   onClose,
 }) => {
@@ -341,6 +352,13 @@ export const EditTrainerModal: React.FC<EditTrainerModalProps> = ({
     if (!name.trim()) return;
     if (!isCompleteCPF(cpf)) {
       setCpfError('Informe um CPF válido (11 dígitos).');
+      return;
+    }
+    const dupTrainer = findBySameCPF(existingTrainers, cpf, trainer.id);
+    if (dupTrainer) {
+      setCpfError(
+        `Este CPF já está cadastrado para o treinador ${dupTrainer.name}.`
+      );
       return;
     }
     setCpfError(null);

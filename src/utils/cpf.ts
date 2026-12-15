@@ -11,11 +11,27 @@ export function formatCPF(raw: string): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
+/** Extracts only numeric digits from a CPF string. */
+export function cpfDigits(raw?: string): string {
+  return (raw || '').replace(/\D/g, '');
+}
+
 /**
  * Checks whether the CPF has all 11 numeric digits.
  */
 export function isCompleteCPF(raw: string): boolean {
-  return raw.replace(/\D/g, '').length === 11;
+  return cpfDigits(raw).length === 11;
+}
+
+/** Finds an existing user with the same 11-digit CPF (optionally ignoring one record ID during edit). */
+export function findBySameCPF<T extends { id: string; cpf?: string }>(
+  list: T[],
+  rawCpf: string,
+  ignoreId?: string
+): T | undefined {
+  const target = cpfDigits(rawCpf);
+  if (target.length !== 11) return undefined;
+  return list.find((item) => item.id !== ignoreId && cpfDigits(item.cpf) === target);
 }
 
 /** Formats a CNPJ string into 00.000.000/0000-00 while typing. */

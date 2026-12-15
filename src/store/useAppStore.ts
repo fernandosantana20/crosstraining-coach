@@ -43,6 +43,7 @@ import {
   reconcileMembershipCycles,
 } from '../utils/billing';
 import { hashPasswordSync, verifyPasswordSync } from '../utils/security';
+import { findBySameCPF } from '../utils/cpf';
 import { isCloudEnabled, supabase } from '../lib/supabase';
 
 const STORAGE_KEY = 'crosstraining_coach_v5_auth';
@@ -1252,6 +1253,9 @@ export function useAppStore() {
 
   const addTrainer = useCallback(
     (trainer: Omit<TrainerAccount, 'id'>) => {
+      if (trainer.cpf && findBySameCPF(state.trainers, trainer.cpf)) {
+        return;
+      }
       const created: TrainerAccount = {
         ...trainer,
         username: trainer.username.trim().toLowerCase(),
@@ -1388,6 +1392,9 @@ export function useAppStore() {
       }
     ) => {
       const { planId, paymentMethod, paidImmediately, ...studentFields } = student;
+      if (studentFields.cpf && findBySameCPF(state.students, studentFields.cpf)) {
+        return;
+      }
       const newId = `student-${Date.now()}`;
       setState((prev) => {
         const chosenPlan = getPlanById(prev.membershipPlans, planId || 'mensal');

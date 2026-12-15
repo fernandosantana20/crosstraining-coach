@@ -54,7 +54,7 @@ import {
   getMonthlyEquivalentBRL,
   getPlanById,
 } from '../utils/billing';
-import { formatCPF, isCompleteCPF, formatCNPJ, formatPhoneBR } from '../utils/cpf';
+import { formatCPF, isCompleteCPF, findBySameCPF, formatCNPJ, formatPhoneBR } from '../utils/cpf';
 
 interface OwnerTabProps {
   ownerName: string;
@@ -254,6 +254,9 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   const [birthDate, setBirthDate] = useState('');
   const [address, setAddress] = useState('');
   const [cpfError, setCpfError] = useState<string | null>(null);
+  const [duplicateTarget, setDuplicateTarget] = useState<
+    { kind: 'student'; record: Student } | { kind: 'trainer'; record: TrainerAccount } | null
+  >(null);
   const [assignedTrainerId, setAssignedTrainerId] = useState(trainers[0]?.id || 'trainer-1');
   const [specialty, setSpecialty] = useState('Personal Trainer');
   const [cref, setCref] = useState('');
@@ -351,9 +354,30 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
     if (!name.trim()) return;
     if (!isCompleteCPF(cpf)) {
       setCpfError('CPF obrigatório (informe os 11 dígitos).');
+      setDuplicateTarget(null);
       return;
     }
+    if (userType === 'student') {
+      const dupStudent = findBySameCPF(students, cpf);
+      if (dupStudent) {
+        setCpfError(
+          `CPF já cadastrado para o aluno ${dupStudent.name}. Não é permitido duplicar cadastro de aluno — atualize os dados existentes.`
+        );
+        setDuplicateTarget({ kind: 'student', record: dupStudent });
+        return;
+      }
+    } else {
+      const dupTrainer = findBySameCPF(trainers, cpf);
+      if (dupTrainer) {
+        setCpfError(
+          `CPF já cadastrado para o treinador ${dupTrainer.name}. Atualize os dados existentes.`
+        );
+        setDuplicateTarget({ kind: 'trainer', record: dupTrainer });
+        return;
+      }
+    }
     setCpfError(null);
+    setDuplicateTarget(null);
     const autoUser =
       username.trim().toLowerCase() ||
       name
@@ -1226,7 +1250,28 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
               maxLength={14}
               className="w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
             />
-            {cpfError && <p className="text-[10px] text-orange-400 mt-0.5">{cpfError}</p>}
+            {cpfError && (
+              <div className="mt-1 p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 space-y-1.5">
+                <p className="text-[10px] font-bold text-amber-300 leading-snug">{cpfError}</p>
+                {duplicateTarget && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (duplicateTarget.kind === 'student') {
+                        setEditingStudent(duplicateTarget.record);
+                      } else {
+                        setEditingTrainer(duplicateTarget.record);
+                      }
+                      setCpfError(null);
+                      setDuplicateTarget(null);
+                    }}
+                    className="w-full py-1.5 px-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-black text-[10px] font-black transition-colors"
+                  >
+                    Atualizar dados de {duplicateTarget.record.name}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <input
             type="date"
@@ -1728,6 +1773,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
         <EditStudentModal
           student={editingStudent}
           trainers={trainers}
+          existingStudents={students}
           canReassignTrainer
           showVideoPermissions
           onSave={(patch) => {
@@ -1741,6 +1787,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
       {editingTrainer && (
         <EditTrainerModal
           trainer={editingTrainer}
+          existingTrainers={trainers}
           onSave={(patch) => {
             onUpdateTrainer(editingTrainer.id, patch);
             setEditingTrainer(null);

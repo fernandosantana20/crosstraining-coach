@@ -38,7 +38,7 @@ import { EditStudentModal } from './EditUserModal';
 import { AnamnesisModal } from './AnamnesisModal';
 import { AiWorkoutModal } from './AiWorkoutModal';
 import { AddressWithCepField } from './AddressWithCepField';
-import { formatCPF, isCompleteCPF } from '../utils/cpf';
+import { formatCPF, isCompleteCPF, findBySameCPF } from '../utils/cpf';
 
 interface TrainerTabProps {
   students: Student[];
@@ -155,6 +155,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
   const [newBirthDate, setNewBirthDate] = useState('');
   const [newAddress, setNewAddress] = useState('');
   const [newCpfError, setNewCpfError] = useState<string | null>(null);
+  const [duplicateStudent, setDuplicateStudent] = useState<Student | null>(null);
   const [newGender, setNewGender] = useState<Student['gender']>('male');
   const [newGoal, setNewGoal] = useState<Student['goal']>('Hipertrofia');
   const [newLevel, setNewLevel] = useState<Student['level']>('Iniciante');
@@ -188,9 +189,19 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
     if (!newName.trim()) return;
     if (!isCompleteCPF(newCpf)) {
       setNewCpfError('CPF obrigatório (informe os 11 dígitos).');
+      setDuplicateStudent(null);
+      return;
+    }
+    const dup = findBySameCPF(students, newCpf);
+    if (dup) {
+      setNewCpfError(
+        `CPF já cadastrado para o aluno ${dup.name}. Não é permitido duplicar cadastro de aluno — atualize os dados existentes.`
+      );
+      setDuplicateStudent(dup);
       return;
     }
     setNewCpfError(null);
+    setDuplicateStudent(null);
     const autoUser =
       newUsername.trim().toLowerCase() ||
       newName
@@ -1393,7 +1404,25 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
                     className="mt-1 w-full px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
                   />
                   {newCpfError && (
-                    <p className="text-[10px] text-orange-400 mt-0.5">{newCpfError}</p>
+                    <div className="mt-1 p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 space-y-1.5">
+                      <p className="text-[10px] font-bold text-amber-300 leading-snug">
+                        {newCpfError}
+                      </p>
+                      {duplicateStudent && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowNewStudent(false);
+                            setEditingStudent(duplicateStudent);
+                            setNewCpfError(null);
+                            setDuplicateStudent(null);
+                          }}
+                          className="w-full py-1.5 px-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-black text-[10px] font-black transition-colors"
+                        >
+                          Atualizar dados de {duplicateStudent.name}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
                 <div>
@@ -1560,6 +1589,7 @@ export const TrainerTab: React.FC<TrainerTabProps> = ({
       {editingStudent && (
         <EditStudentModal
           student={editingStudent}
+          existingStudents={students}
           onSave={(patch) => {
             onUpdateStudent(editingStudent.id, patch);
             setEditingStudent(null);
