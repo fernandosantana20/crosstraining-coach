@@ -49,6 +49,8 @@ const STORAGE_KEY = 'crosstraining_coach_v5_auth';
 
 export type CloudStatus = 'local' | 'connecting' | 'synced' | 'error';
 
+declare const __APP_BUILD_VERSION__: string;
+
 export interface PendingUpdateSummary {
   count: number;
   reasons: string[];
@@ -751,197 +753,58 @@ export function useAppStore() {
     []
   );
 
-  // Track latest authSession & students in refs so Realtime standby filter stays fresh without resubscribing
-  const authSessionRef = useRef<AuthSession | null>(state.authSession);
-  const studentsRef = useRef<Student[]>(state.students);
-  useEffect(() => {
-    authSessionRef.current = state.authSession;
-    studentsRef.current = state.students;
-  }, [state.authSession, state.students]);
-
-  const standbyRef = useRef<{
-    students: Record<string, Student>;
-    deletedStudentIds: Set<string>;
-    trainers: Record<string, TrainerAccount>;
-    sessions: Record<string, WorkoutSession>;
-    appSettings: {
-      theme?: Partial<AppThemeConfig>;
-      profile?: Partial<UserProfile>;
-      membership_plans?: MembershipPlan[];
-      pix_config?: Partial<PixConfig>;
-      gym_classes?: GymClassSession[];
-      saas_config?: SaaSConfig;
-    } | null;
-    reasons: Set<string>;
-    hasNewAppVersion: boolean;
-  }>({
-    students: {},
-    deletedStudentIds: new Set(),
-    trainers: {},
-    sessions: {},
-    appSettings: null,
-    reasons: new Set(),
-    hasNewAppVersion: false,
-  });
-
+  // Software Version Stand-by Detector (checks /version.json without interrupting active work)
   const [pendingUpdate, setPendingUpdate] = useState<PendingUpdateSummary>({
     count: 0,
     reasons: [],
     hasNewAppVersion: false,
   });
 
-  const refreshPendingSummary = useCallback(() => {
-    const q = standbyRef.current;
-    const total =
-      Object.keys(q.students).length +
-      q.deletedStudentIds.size +
-      Object.keys(q.trainers).length +
-      Object.keys(q.sessions).length +
-      (q.appSettings ? 1 : 0) +
-      (q.hasNewAppVersion ? 1 : 0);
-    setPendingUpdate({
-      count: total,
-      reasons: Array.from(q.reasons).slice(0, 4),
-      hasNewAppVersion: q.hasNewAppVersion,
-    });
-  }, []);
-
-  /** Safely merges all standby updates from Supabase without wiping any local edits. */
   const applyPendingUpdates = useCallback(() => {
-    const q = standbyRef.current;
-    const shouldReloadForNewApp = q.hasNewAppVersion;
-
-    setState((prev) => {
-      const now = Date.now();
-      let nextStudents = [...prev.students];
-      for (const delId of q.deletedStudentIds) {
-        if (nextStudents.length > 1 && now - (lastLocalWriteRef.current[delId] || 0) > 10000) {
-          nextStudents = nextStudents.filter((s) => s.id !== delId);
-        }
-      }
-      for (const incoming of Object.values(q.students)) {
-        if (now - (lastLocalWriteRef.current[incoming.id] || 0) < 10000) continue;
-        const idx = nextStudents.findIndex((s) => s.id === incoming.id);
-        if (idx >= 0) {
-          nextStudents[idx] = { ...nextStudents[idx], ...incoming };
-        } else {
-          nextStudents = [incoming, ...nextStudents];
-        }
-      }
-
-      let nextTrainers = [...prev.trainers];
-      for (const incoming of Object.values(q.trainers)) {
-        if (now - (lastLocalWriteRef.current[incoming.id] || 0) < 10000) continue;
-        const idx = nextTrainers.findIndex((t) => t.id === incoming.id);
-        if (idx >= 0) {
-          nextTrainers[idx] = { ...nextTrainers[idx], ...incoming };
-        } else {
-          nextTrainers = [incoming, ...nextTrainers];
-        }
-      }
-
-      let nextSessions = [...prev.sessions];
-      for (const incoming of Object.values(q.sessions)) {
-        if (!nextSessions.some((s) => s.id === incoming.id)) {
-          nextSessions = [incoming, ...nextSessions];
-        }
-      }
-
-      const row = q.appSettings;
-      const nextTheme =
-        row?.theme && Object.keys(row.theme).length > 0
-          ? {
-              ...prev.theme,
-              ...row.theme,
-              customAnatomy: { ...(prev.theme.customAnatomy || {}), ...(row.theme.customAnatomy || {}) },
-            }
-          : prev.theme;
-      const nextProfile =
-        row?.profile && Object.keys(row.profile).length > 0
-          ? { ...prev.profile, ...row.profile }
-          : prev.profile;
-      const nextPlans =
-        Array.isArray(row?.membership_plans) && row.membership_plans.length > 0
-          ? row.membership_plans
-          : prev.membershipPlans;
-      const nextPix =
-        row?.pix_config && Object.keys(row.pix_config).length > 0
-          ? { ...prev.pixConfig, ...row.pix_config }
-          : prev.pixConfig;
-      const nextClasses =
-        Array.isArray(row?.gym_classes) && row.gym_classes.length > 0
-          ? row.gym_classes
-          : prev.gymClasses;
-      const nextSaas =
-        row?.saas_config && typeof row.saas_config === 'object'
-          ? { ...prev.saasConfig, ...row.saas_config }
-          : prev.saasConfig;
-
-      const activeStillExists = nextStudents.some((s) => s.id === prev.activeStudentId);
-      return {
-        ...prev,
-        students: nextStudents,
-        activeStudentId: activeStillExists ? prev.activeStudentId : nextStudents[0]?.id || prev.activeStudentId,
-        trainers: nextTrainers,
-        sessions: nextSessions,
-        theme: nextTheme,
-        profile: nextProfile,
-        membershipPlans: nextPlans,
-        pixConfig: nextPix,
-        gymClasses: nextClasses,
-        saasConfig: nextSaas,
-      };
-    });
-
-    standbyRef.current = {
-      students: {},
-      deletedStudentIds: new Set(),
-      trainers: {},
-      sessions: {},
-      appSettings: null,
-      reasons: new Set(),
-      hasNewAppVersion: false,
-    };
     setPendingUpdate({ count: 0, reasons: [], hasNewAppVersion: false });
-
-    if (shouldReloadForNewApp) {
-      setTimeout(() => window.location.reload(), 250);
-    }
+    window.location.reload();
   }, []);
 
-  // Detect new Vercel deployments in the background without interrupting active user work
   useEffect(() => {
-    if (typeof window === 'undefined' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    if (
+      typeof window === 'undefined' ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1'
+    ) {
       return;
     }
-    const getCurrentBundleSrc = () =>
-      Array.from(document.querySelectorAll('script[type="module"]'))
-        .map((s) => s.getAttribute('src') || '')
-        .find((src) => src.includes('/assets/index-')) || null;
+    const currentVersion =
+      typeof __APP_BUILD_VERSION__ !== 'undefined' ? __APP_BUILD_VERSION__ : null;
+    if (!currentVersion) return;
 
-    const initialBundle = getCurrentBundleSrc();
-    if (!initialBundle) return;
-
-    const checkVersion = async () => {
+    const checkAppVersion = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
-        const res = await fetch(`/?_v=${Date.now()}`, { cache: 'no-store' });
+        const res = await fetch(`/version.json?_=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) return;
-        const html = await res.text();
-        const match = html.match(/src="(\/assets\/index-[^"]+\.js)"/);
-        if (match?.[1] && match[1] !== initialBundle) {
-          standbyRef.current.hasNewAppVersion = true;
-          standbyRef.current.reasons.add('Nova versão do aplicativo');
-          refreshPendingSummary();
+        const data = (await res.json()) as { version?: string };
+        if (data?.version && data.version !== currentVersion) {
+          setPendingUpdate({
+            count: 1,
+            reasons: ['Nova versão do aplicativo disponível em stand-by'],
+            hasNewAppVersion: true,
+          });
         }
       } catch {
         // ignore offline check failures
       }
     };
 
-    const timer = window.setInterval(checkVersion, 180000);
-    return () => window.clearInterval(timer);
-  }, [refreshPendingSummary]);
+    const timer = window.setInterval(checkAppVersion, 60000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkAppVersion();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   // Persist locally on every change
   useEffect(() => {
@@ -1159,30 +1022,32 @@ export function useAppStore() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'students' },
         (payload) => {
-          const sess = authSessionRef.current;
-          if (!sess) return;
-
           if (payload.eventType === 'DELETE' && payload.old?.id) {
             const delId = String(payload.old.id);
-            if (sess.role === 'student' && sess.userId !== delId) return;
-            standbyRef.current.deletedStudentIds.add(delId);
-            standbyRef.current.reasons.add('Cadastro de aluno atualizado');
-            refreshPendingSummary();
+            setState((prev) => {
+              const remaining = prev.students.filter((s) => s.id !== delId);
+              if (!remaining.length) return prev;
+              return {
+                ...prev,
+                students: remaining,
+                activeStudentId:
+                  prev.activeStudentId === delId ? remaining[0].id : prev.activeStudentId,
+              };
+            });
           } else if (payload.new) {
             const updated = rowToStudent(payload.new as Record<string, unknown>);
-            if (Date.now() - (lastLocalWriteRef.current[updated.id] || 0) < 3000) {
+            if (Date.now() - (lastLocalWriteRef.current[updated.id] || 0) < 2500) {
               return;
             }
-            if (sess.role === 'student' && updated.id !== sess.userId) return;
-            if (sess.role === 'trainer' && updated.trainerId !== sess.userId) return;
-
-            standbyRef.current.students[updated.id] = updated;
-            standbyRef.current.reasons.add(
-              sess.role === 'student'
-                ? 'Seu treino ou cadastro foi atualizado'
-                : `Dados de ${updated.name.split(' ')[0]} atualizados`
-            );
-            refreshPendingSummary();
+            setState((prev) => {
+              const exists = prev.students.some((s) => s.id === updated.id);
+              return {
+                ...prev,
+                students: exists
+                  ? prev.students.map((s) => (s.id === updated.id ? { ...s, ...updated } : s))
+                  : [updated, ...prev.students],
+              };
+            });
           }
         }
       )
@@ -1190,17 +1055,20 @@ export function useAppStore() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'trainers' },
         (payload) => {
-          const sess = authSessionRef.current;
-          if (!sess || sess.role === 'student') return;
           if (payload.new) {
             const updated = rowToTrainer(payload.new as Record<string, unknown>);
-            if (Date.now() - (lastLocalWriteRef.current[updated.id] || 0) < 3000) {
+            if (Date.now() - (lastLocalWriteRef.current[updated.id] || 0) < 2500) {
               return;
             }
-            if (sess.role === 'trainer' && updated.id !== sess.userId) return;
-            standbyRef.current.trainers[updated.id] = updated;
-            standbyRef.current.reasons.add('Equipe atualizada');
-            refreshPendingSummary();
+            setState((prev) => {
+              const exists = prev.trainers.some((t) => t.id === updated.id);
+              return {
+                ...prev,
+                trainers: exists
+                  ? prev.trainers.map((t) => (t.id === updated.id ? { ...t, ...updated } : t))
+                  : [updated, ...prev.trainers],
+              };
+            });
           }
         }
       )
@@ -1208,17 +1076,12 @@ export function useAppStore() {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'workout_sessions' },
         (payload) => {
-          const sess = authSessionRef.current;
-          if (!sess || !payload.new) return;
+          if (!payload.new) return;
           const incoming = rowToSession(payload.new as Record<string, unknown>);
-          if (sess.role === 'student' && incoming.studentId !== sess.userId) return;
-          if (sess.role === 'trainer') {
-            const st = studentsRef.current.find((s) => s.id === incoming.studentId);
-            if (!st || st.trainerId !== sess.userId) return;
-          }
-          standbyRef.current.sessions[incoming.id] = incoming;
-          standbyRef.current.reasons.add('Novo treino / feedback registrado');
-          refreshPendingSummary();
+          setState((prev) => {
+            if (prev.sessions.some((s) => s.id === incoming.id)) return prev;
+            return { ...prev, sessions: [incoming, ...prev.sessions] };
+          });
         }
       )
       .on(
@@ -1226,7 +1089,7 @@ export function useAppStore() {
         { event: '*', schema: 'public', table: 'app_settings' },
         (payload) => {
           if (!payload.new) return;
-          if (Date.now() - (lastLocalWriteRef.current['app_settings'] || 0) < 3000) {
+          if (Date.now() - (lastLocalWriteRef.current['app_settings'] || 0) < 2500) {
             return;
           }
           const row = payload.new as {
@@ -1237,9 +1100,37 @@ export function useAppStore() {
             gym_classes?: GymClassSession[];
             saas_config?: SaaSConfig;
           };
-          standbyRef.current.appSettings = row;
-          standbyRef.current.reasons.add('Configurações / Aulas da academia atualizadas');
-          refreshPendingSummary();
+          setState((prev) => ({
+            ...prev,
+            theme:
+              row.theme && Object.keys(row.theme).length > 0
+                ? {
+                    ...prev.theme,
+                    ...row.theme,
+                    customAnatomy: { ...(prev.theme.customAnatomy || {}), ...(row.theme.customAnatomy || {}) },
+                  }
+                : prev.theme,
+            profile:
+              row.profile && Object.keys(row.profile).length > 0
+                ? { ...prev.profile, ...row.profile }
+                : prev.profile,
+            membershipPlans:
+              Array.isArray(row.membership_plans) && row.membership_plans.length > 0
+                ? row.membership_plans
+                : prev.membershipPlans,
+            pixConfig:
+              row.pix_config && Object.keys(row.pix_config).length > 0
+                ? { ...prev.pixConfig, ...row.pix_config }
+                : prev.pixConfig,
+            gymClasses:
+              Array.isArray(row.gym_classes) && row.gym_classes.length > 0
+                ? row.gym_classes
+                : prev.gymClasses,
+            saasConfig:
+              row.saas_config && typeof row.saas_config === 'object'
+                ? { ...prev.saasConfig, ...row.saas_config }
+                : prev.saasConfig,
+          }));
         }
       )
       .subscribe();

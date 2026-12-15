@@ -324,17 +324,16 @@ export default function App() {
             </div>
           </div>
 
-          {/* Standby Sync Update Banner — Appears ONLY when relevant updates exist for this user's role */}
-          {store.pendingUpdate.count > 0 && (
+          {/* New App Version Stand-by Banner — Appears when a new software version is deployed */}
+          {store.pendingUpdate.hasNewAppVersion && (
             <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[11px] font-black text-emerald-300 flex items-center gap-1.5">
                   <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                  Atualização disponível ({store.pendingUpdate.count})
+                  Nova versão do aplicativo pronta!
                 </p>
                 <p className="text-[10px] text-neutral-300 truncate">
-                  {store.pendingUpdate.reasons.join(' • ') ||
-                    'Novos dados prontos em stand-by (mescla sem apagar seu trabalho)'}
+                  Em stand-by — seus dados já estão salvos na nuvem. Clique para atualizar.
                 </p>
               </div>
               <button
@@ -342,7 +341,7 @@ export default function App() {
                 onClick={() => {
                   if (runningWorkout) {
                     alert(
-                      'Finalize seu treino em andamento antes de atualizar para não perder suas séries.'
+                      'Finalize seu treino em andamento antes de atualizar o aplicativo para não perder suas séries.'
                     );
                     return;
                   }
@@ -351,7 +350,7 @@ export default function App() {
                 className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-[11px] font-black shrink-0 flex items-center gap-1"
               >
                 <RefreshCw className="w-3 h-3" />
-                Atualizar
+                Atualizar App
               </button>
             </div>
           )}
