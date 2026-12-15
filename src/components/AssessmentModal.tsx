@@ -72,7 +72,7 @@ export const AssessmentModal: React.FC<AssessmentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-neutral-950 border border-neutral-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-md rounded-3xl bg-neutral-950 border border-neutral-800 shadow-2xl overflow-hidden flex flex-col max-h-[85dvh]">
         <div className="px-5 py-4 border-b border-neutral-900 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-black text-white flex items-center gap-2">

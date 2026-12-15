@@ -92,7 +92,7 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm p-3">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md max-h-[90vh] bg-neutral-950 border border-orange-500/50 rounded-3xl flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-md max-h-[85dvh] bg-neutral-950 border border-orange-500/50 rounded-3xl flex flex-col overflow-hidden shadow-2xl"
       >
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-neutral-800 bg-black">
           <div className="flex items-center gap-2">

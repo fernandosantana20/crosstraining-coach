@@ -901,7 +901,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm">
           <form
             onSubmit={handleSaveCustomPlan}
-            className="w-full max-w-md max-h-[92vh] bg-neutral-950 border border-neutral-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
+            className="w-full max-w-md max-h-[85dvh] bg-neutral-950 border border-neutral-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
           >
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-neutral-800 bg-black">
               <div>

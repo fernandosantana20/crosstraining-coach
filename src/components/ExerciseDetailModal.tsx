@@ -175,7 +175,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm">
-      <div className="w-full max-w-md max-h-[92vh] bg-black border border-neutral-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div className="w-full max-w-md max-h-[85dvh] bg-black border border-neutral-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-neutral-800 bg-neutral-950">
           <div className="min-w-0 pr-2">

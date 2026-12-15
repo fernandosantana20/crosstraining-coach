@@ -197,8 +197,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     <div
       style={containerBgStyle}
       className={`${
-        isPreview ? 'min-h-[540px] rounded-3xl overflow-hidden border border-neutral-800' : 'min-h-screen'
-      } ${cfg.bgType === 'theme' ? 'bg-app-root' : ''} text-white flex items-center justify-center p-4 relative`}
+        isPreview
+          ? 'min-h-[540px] rounded-3xl overflow-hidden border border-neutral-800 p-4'
+          : 'min-h-[100dvh] px-4 pt-safe pb-safe'
+      } ${cfg.bgType === 'theme' ? 'bg-app-root' : ''} text-white flex items-center justify-center relative`}
     >
       {/* Background image + blur + dark overlay */}
       {cfg.bgType === 'image' && cfg.bgImageUrl && (
@@ -219,7 +221,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       )}
 
       {cfg.showInstallButton && (
-        <div className={`${isPreview ? 'absolute' : 'fixed'} top-4 right-4 z-30`}>
+        <div className={`${isPreview ? 'absolute top-3' : 'fixed top-safe'} right-4 z-30`}>
           <InstallPwaButton appName={theme.appName} />
         </div>
       )}

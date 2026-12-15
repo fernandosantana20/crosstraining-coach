@@ -442,7 +442,7 @@ export default function App() {
         </header>
 
         {/* Main Active Tab Content */}
-        <main className="flex-1 px-3 sm:px-4 md:px-6 pt-4 min-w-0">
+        <main className="flex-1 px-3 sm:px-4 md:px-6 pt-4 pb-24 pb-safe min-w-0">
           <Suspense fallback={<TabLoadingFallback />}>
           {activeTab === 'dev' && isDevMode && (
             <DeveloperTab

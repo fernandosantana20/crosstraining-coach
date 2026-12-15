@@ -40,7 +40,7 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-app-root text-white flex items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-app-root text-white flex items-center justify-center px-4 pt-safe pb-safe">
       <div className="w-full max-w-sm space-y-5">
         <div className="text-center space-y-2">
           <div className="w-16 h-16 rounded-3xl bg-orange-500 text-black mx-auto flex items-center justify-center shadow-xl">

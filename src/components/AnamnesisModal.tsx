@@ -75,7 +75,7 @@ export const AnamnesisModal: React.FC<AnamnesisModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md max-h-[92vh] rounded-3xl bg-neutral-950 border border-orange-500/50 shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-md max-h-[85dvh] rounded-3xl bg-neutral-950 border border-orange-500/50 shadow-2xl overflow-hidden flex flex-col">
         <div className="px-5 py-4 border-b border-neutral-800 bg-black flex items-center justify-between">
           <div className="min-w-0">
             <h3 className="text-sm font-black text-white flex items-center gap-2">

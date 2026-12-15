@@ -234,7 +234,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
   const allCurrentDone = currentLog.sets.every((s) => s.completed);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black flex flex-col max-w-md mx-auto">
+    <div className="fixed inset-0 z-50 bg-black flex flex-col max-w-md mx-auto h-[100dvh] pt-safe">
       {/* Top Bar */}
       <div className="px-4 py-3 flex items-center justify-between border-b border-neutral-800 bg-neutral-950">
         <button
