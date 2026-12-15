@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import {
   Building2,
   Check,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Pencil,
@@ -47,7 +49,8 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
   // Dev master credential editor
   const [devUserEdit, setDevUserEdit] = useState(devUsername);
   const [devNewPass, setDevNewPass] = useState('');
-  const [devMsg, setDevMsg] = useState<string | null>(null);
+  const [showDevPass, setShowDevPass] = useState(false);
+  const [devMsg, setDevMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   // Create new owner form
   const [showCreate, setShowCreate] = useState(false);
@@ -89,17 +92,22 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
   const handleSaveDev = (e: React.FormEvent) => {
     e.preventDefault();
     if (!devUserEdit.trim()) {
-      setDevMsg('Informe o usuário Dev.');
+      setDevMsg({ kind: 'err', text: 'Informe o usuário Dev.' });
       return;
     }
-    if (devNewPass.trim().length < 4) {
-      setDevMsg('Digite a nova senha master (mín. 4 caracteres).');
+    if (devNewPass.trim().length > 0 && devNewPass.trim().length < 4) {
+      setDevMsg({ kind: 'err', text: 'A nova senha deve ter pelo menos 4 caracteres.' });
       return;
     }
     onUpdateDevCredentials(devUserEdit.trim(), devNewPass.trim());
     setDevNewPass('');
-    setDevMsg('Senha Master Dev atualizada!');
-    setTimeout(() => setDevMsg(null), 2500);
+    setDevMsg({
+      kind: 'ok',
+      text: devNewPass.trim()
+        ? 'Login e Senha Master Dev salvos na nuvem!'
+        : 'Usuário Dev atualizado na nuvem!',
+    });
+    setTimeout(() => setDevMsg(null), 3000);
   };
 
   const handleCreateOwner = (e: React.FormEvent) => {
@@ -172,19 +180,37 @@ export const DevOwnersManager: React.FC<DevOwnersManagerProps> = ({
             type="text"
             autoCapitalize="none"
             value={devUserEdit}
-            onChange={(e) => setDevUserEdit(e.target.value)}
+            onChange={(e) => setDevUserEdit(e.target.value.replace(/\s+/g, '').toLowerCase())}
             placeholder="Usuário Dev"
             className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-orange-500"
           />
-          <input
-            type="password"
-            value={devNewPass}
-            onChange={(e) => setDevNewPass(e.target.value)}
-            placeholder="Nova senha master..."
-            className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-orange-400 focus:outline-none focus:border-orange-500"
-          />
+          <div className="relative">
+            <input
+              type={showDevPass ? 'text' : 'password'}
+              value={devNewPass}
+              onChange={(e) => setDevNewPass(e.target.value)}
+              placeholder="Nova senha master..."
+              className="w-full pl-2.5 pr-8 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-orange-400 focus:outline-none focus:border-orange-500"
+            />
+            <button
+              type="button"
+              onClick={() => setShowDevPass((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white"
+              aria-label="Mostrar senha Dev"
+            >
+              {showDevPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
-        {devMsg && <p className="text-[10px] font-bold text-emerald-400">{devMsg}</p>}
+        {devMsg && (
+          <p
+            className={`text-[10px] font-bold ${
+              devMsg.kind === 'ok' ? 'text-emerald-400' : 'text-red-400'
+            }`}
+          >
+            {devMsg.text}
+          </p>
+        )}
       </form>
 
       {/* 2. Multi-Owner / Gym Managers CRUD Card */}

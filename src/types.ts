@@ -451,6 +451,10 @@ export interface SaaSConfig {
   gyms: GymTenant[];
   owners?: OwnerAccount[];
   auditLogs?: AuditLogEntry[];
+  devCredentials?: {
+    username: string;
+    password: string;
+  };
 }
 
 export interface StudentVideoPermissions {

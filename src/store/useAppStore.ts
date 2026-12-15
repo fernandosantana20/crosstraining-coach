@@ -994,6 +994,9 @@ export function useAppStore() {
               ? cloudSettings.saas_config
               : prev.saasConfig;
 
+          const cloudDev = nextSaaS.devCredentials;
+          const cloudRootOwner = (nextSaaS.owners || []).find((o) => o.id === 'owner-root');
+
           return {
             ...prev,
             trainers: cloudTrainers.length ? cloudTrainers : prev.trainers,
@@ -1007,6 +1010,10 @@ export function useAppStore() {
             pixConfig: nextPix,
             gymClasses: nextClasses,
             saasConfig: nextSaaS,
+            devUsername: cloudDev?.username || prev.devUsername,
+            devPassword: cloudDev?.password || prev.devPassword,
+            ownerUsername: cloudRootOwner?.username || prev.ownerUsername,
+            ownerPassword: cloudRootOwner?.password || prev.ownerPassword,
           };
         });
 
@@ -1132,6 +1139,8 @@ export function useAppStore() {
               row.saas_config && typeof row.saas_config === 'object'
                 ? { ...prev.saasConfig, ...row.saas_config }
                 : prev.saasConfig,
+            devUsername: row.saas_config?.devCredentials?.username || prev.devUsername,
+            devPassword: row.saas_config?.devCredentials?.password || prev.devPassword,
           }));
         }
       )
@@ -1444,14 +1453,47 @@ export function useAppStore() {
     [syncAppSettingsToCloud]
   );
 
-  const updateDevCredentials = useCallback((username: string, password: string) => {
-    if (!username.trim() || password.trim().length < 4) return;
-    setState((prev) => ({
-      ...prev,
-      devUsername: username.trim().toLowerCase(),
-      devPassword: hashPasswordSync(password.trim()),
-    }));
-  }, []);
+  const updateDevCredentials = useCallback(
+    (username: string, password: string) => {
+      const cleanUser = username.trim().toLowerCase();
+      const cleanPass = password.trim();
+      if (!cleanUser) return;
+      setState((prev) => {
+        const nextPassword = cleanPass.length >= 4 ? hashPasswordSync(cleanPass) : prev.devPassword;
+        const nextSaas: SaaSConfig = {
+          ...prev.saasConfig,
+          devCredentials: {
+            username: cleanUser,
+            password: nextPassword,
+          },
+        };
+        // Persist immediately to Supabase (no debounce) so relogin/other devices work right away
+        if (supabase) {
+          lastLocalWriteRef.current['app_settings'] = Date.now();
+          supabase
+            .from('app_settings')
+            .upsert({
+              id: 'default',
+              theme: prev.theme,
+              profile: prev.profile,
+              membership_plans: prev.membershipPlans,
+              pix_config: prev.pixConfig,
+              gym_classes: prev.gymClasses,
+              saas_config: nextSaas,
+              updated_at: new Date().toISOString(),
+            })
+            .then(() => {});
+        }
+        return {
+          ...prev,
+          devUsername: cleanUser,
+          devPassword: nextPassword,
+          saasConfig: nextSaas,
+        };
+      });
+    },
+    []
+  );
 
   const updateOwnerCredentials = useCallback(
     (username: string, password: string) => {
