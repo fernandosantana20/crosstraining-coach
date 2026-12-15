@@ -28,6 +28,7 @@ import {
   BillingCycle,
   ClassModality,
   GymClassSession,
+  GymQuotaInfo,
   MembershipPlan,
   MembershipStatus,
   PaymentMethod,
@@ -130,6 +131,7 @@ interface OwnerTabProps {
     }
   ) => void;
   onPreviewStudent?: (studentId: string) => void;
+  gymQuota?: GymQuotaInfo;
 }
 
 export const OwnerTab: React.FC<OwnerTabProps> = ({
@@ -172,6 +174,7 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
   onGenerateNextStudentCharge,
   onUpdateStudentMembershipSettings,
   onPreviewStudent,
+  gymQuota,
 }) => {
   const [ownerSection, setOwnerSection] = useState<'team' | 'plans' | 'classes' | 'audit'>('team');
   const [showCompanyDetails, setShowCompanyDetails] = useState(false);
@@ -357,6 +360,20 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
       setDuplicateTarget(null);
       return;
     }
+    if (userType === 'student' && gymQuota?.studentLimitReached) {
+      setCpfError(
+        `Limite de alunos do plano atingido (${gymQuota.currentStudents}/${gymQuota.maxStudents}). Fale com o administrador do sistema para ampliar seu plano.`
+      );
+      setDuplicateTarget(null);
+      return;
+    }
+    if (userType === 'trainer' && gymQuota?.trainerLimitReached) {
+      setCpfError(
+        `Limite de treinadores do plano atingido (${gymQuota.currentTrainers}/${gymQuota.maxTrainers}). Fale com o administrador do sistema para ampliar seu plano.`
+      );
+      setDuplicateTarget(null);
+      return;
+    }
     if (userType === 'student') {
       const dupStudent = findBySameCPF(students, cpf);
       if (dupStudent) {
@@ -441,6 +458,28 @@ export const OwnerTab: React.FC<OwnerTabProps> = ({
         <p className="text-xs text-neutral-400">
           Painel do Proprietário • Equipe, alunos, matrículas e planos recorrentes
         </p>
+        {gymQuota && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                gymQuota.studentLimitReached
+                  ? 'bg-red-500/15 text-red-300 border-red-500/40'
+                  : 'bg-neutral-950 text-neutral-300 border-neutral-800'
+              }`}
+            >
+              Alunos: {gymQuota.currentStudents}/{gymQuota.maxStudents}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                gymQuota.trainerLimitReached
+                  ? 'bg-red-500/15 text-red-300 border-red-500/40'
+                  : 'bg-neutral-950 text-neutral-300 border-neutral-800'
+              }`}
+            >
+              Treinadores: {gymQuota.currentTrainers}/{gymQuota.maxTrainers}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Section Switcher */}

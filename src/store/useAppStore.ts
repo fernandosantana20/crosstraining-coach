@@ -10,6 +10,7 @@ import {
   CustomAnatomyModels,
   Exercise,
   GymClassSession,
+  GymQuotaInfo,
   GymTenant,
   InjuryRecord,
   LoggedSet,
@@ -19,6 +20,7 @@ import {
   OwnerAccount,
   PaymentMethod,
   PixConfig,
+  SaaSBillingCharge,
   SaaSConfig,
   Student,
   StudentMembership,
@@ -323,6 +325,11 @@ const DEFAULT_PIX_CONFIG: PixConfig = {
 const DEFAULT_SAAS_CONFIG: SaaSConfig = {
   multiGymEnabled: false, // Stand-by mode (single gym active by default)
   activeGymId: 'default',
+  devPixConfig: {
+    pixKey: '',
+    merchantName: 'CROSSTRAINING SAAS',
+    merchantCity: 'SAO PAULO',
+  },
   gyms: [
     {
       id: 'default',
@@ -332,7 +339,10 @@ const DEFAULT_SAAS_CONFIG: SaaSConfig = {
       planTier: 'white_label',
       monthlyPriceBRL: 249.9,
       maxStudents: 400,
+      maxTrainers: 20,
+      billingDay: 10,
       status: 'ativa',
+      charges: [],
       createdAtISO: new Date().toISOString(),
     },
   ],
@@ -2833,6 +2843,183 @@ export function useAppStore() {
     [syncAppSettingsToCloud]
   );
 
+  const updateDevPixConfig = useCallback(
+    (patch: Partial<PixConfig>) => {
+      setState((prev) => {
+        const current = prev.saasConfig.devPixConfig || {
+          pixKey: '',
+          merchantName: 'CROSSTRAINING SAAS',
+          merchantCity: 'SAO PAULO',
+        };
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          devPixConfig: { ...current, ...patch },
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const updateGymTenant = useCallback(
+    (
+      gymId: string,
+      patch: Partial<
+        Pick<
+          GymTenant,
+          | 'name'
+          | 'city'
+          | 'ownerUsername'
+          | 'ownerPhone'
+          | 'planTier'
+          | 'monthlyPriceBRL'
+          | 'maxStudents'
+          | 'maxTrainers'
+          | 'billingDay'
+          | 'status'
+        >
+      >
+    ) => {
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: prev.saasConfig.gyms.map((g) => (g.id === gymId ? { ...g, ...patch } : g)),
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const generateGymSaaSCharge = useCallback(
+    (gymId: string, custom?: { amountBRL?: number; monthLabel?: string; dueDateISO?: string }) => {
+      let createdCharge: SaaSBillingCharge | null = null;
+      setState((prev) => {
+        const target = prev.saasConfig.gyms.find((g) => g.id === gymId);
+        if (!target) return prev;
+        const now = new Date();
+        const monthsPt = [
+          'Janeiro',
+          'Fevereiro',
+          'Março',
+          'Abril',
+          'Maio',
+          'Junho',
+          'Julho',
+          'Agosto',
+          'Setembro',
+          'Outubro',
+          'Novembro',
+          'Dezembro',
+        ];
+        const defaultLabel = `${monthsPt[now.getMonth()]}/${now.getFullYear()}`;
+        const day = Math.min(28, Math.max(1, target.billingDay || 10));
+        const dueDate = new Date(now.getFullYear(), now.getMonth(), day, 12, 0, 0);
+        if (dueDate.getTime() < now.getTime() - 86400000) {
+          dueDate.setMonth(dueDate.getMonth() + 1);
+        }
+        const charge: SaaSBillingCharge = {
+          id: `saas-chg-${Date.now()}`,
+          monthLabel: custom?.monthLabel?.trim() || defaultLabel,
+          amountBRL: custom?.amountBRL != null && custom.amountBRL >= 0 ? custom.amountBRL : target.monthlyPriceBRL,
+          dueDateISO: custom?.dueDateISO || dueDate.toISOString(),
+          status: 'pendente',
+          createdAtISO: now.toISOString(),
+        };
+        createdCharge = charge;
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: prev.saasConfig.gyms.map((g) =>
+            g.id === gymId ? { ...g, charges: [charge, ...(g.charges || [])] } : g
+          ),
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+      return createdCharge;
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const markGymSaaSChargeStatus = useCallback(
+    (gymId: string, chargeId: string, status: SaaSBillingCharge['status']) => {
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: prev.saasConfig.gyms.map((g) =>
+            g.id === gymId
+              ? {
+                  ...g,
+                  charges: (g.charges || []).map((c) =>
+                    c.id === chargeId
+                      ? {
+                          ...c,
+                          status,
+                          paidAtISO: status === 'pago' ? new Date().toISOString() : undefined,
+                        }
+                      : c
+                  ),
+                }
+              : g
+          ),
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
+  const deleteGymSaaSCharge = useCallback(
+    (gymId: string, chargeId: string) => {
+      setState((prev) => {
+        const nextSaaS: SaaSConfig = {
+          ...prev.saasConfig,
+          gyms: prev.saasConfig.gyms.map((g) =>
+            g.id === gymId
+              ? { ...g, charges: (g.charges || []).filter((c) => c.id !== chargeId) }
+              : g
+          ),
+        };
+        syncAppSettingsToCloud({
+          theme: prev.theme,
+          profile: prev.profile,
+          membershipPlans: prev.membershipPlans,
+          pixConfig: prev.pixConfig,
+          saasConfig: nextSaaS,
+        });
+        return { ...prev, saasConfig: nextSaaS };
+      });
+    },
+    [syncAppSettingsToCloud]
+  );
+
   const registerCheckIn = useCallback(
     (studentId: string, method: 'app' | 'qr' = 'app'): { ok: boolean; message: string } => {
       const student = state.students.find((s) => s.id === studentId);
@@ -3272,12 +3459,36 @@ export function useAppStore() {
   const activePlan =
     state.plans.find((p) => p.id === state.activePlanId) || state.plans[0];
 
+  const activeGymQuota: GymQuotaInfo = useMemo(() => {
+    const activeId = getActiveGymId();
+    const matchedGym =
+      state.saasConfig.gyms.find(
+        (g) => g.id === activeId || (activeId === 'gym-default' && g.id === 'default')
+      ) || state.saasConfig.gyms[0];
+    const maxStudents = matchedGym?.maxStudents || 400;
+    const maxTrainers = matchedGym?.maxTrainers || 20;
+    const currentStudents = state.students.length;
+    const currentTrainers = state.trainers.length;
+    return {
+      gymId: matchedGym?.id || 'default',
+      gymName: matchedGym?.name || state.profile.gymName,
+      status: matchedGym?.status || 'ativa',
+      maxStudents,
+      currentStudents,
+      studentLimitReached: currentStudents >= maxStudents,
+      maxTrainers,
+      currentTrainers,
+      trainerLimitReached: currentTrainers >= maxTrainers,
+    };
+  }, [state.saasConfig.gyms, state.students.length, state.trainers.length, state.profile.gymName]);
+
   return {
     ...state,
     role,
     cloudStatus,
     pendingUpdate,
     applyPendingUpdates,
+    activeGymQuota,
     activeTrainer,
     visibleStudents,
     activeStudent,
@@ -3338,8 +3549,13 @@ export function useAppStore() {
     toggleStudentClassBooking,
     toggleMultiGymMode,
     addGymTenant,
+    updateGymTenant,
     updateGymTenantStatus,
     deleteGymTenant,
+    updateDevPixConfig,
+    generateGymSaaSCharge,
+    markGymSaaSChargeStatus,
+    deleteGymSaaSCharge,
     registerCheckIn,
     updateStudentAvatar,
     updateTheme,

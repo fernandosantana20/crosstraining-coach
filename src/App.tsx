@@ -495,8 +495,13 @@ export default function App() {
               saasConfig={store.saasConfig}
               onToggleMultiGym={store.toggleMultiGymMode}
               onAddGymTenant={store.addGymTenant}
+              onUpdateGymTenant={store.updateGymTenant}
               onUpdateGymTenantStatus={store.updateGymTenantStatus}
               onDeleteGymTenant={store.deleteGymTenant}
+              onUpdateDevPixConfig={store.updateDevPixConfig}
+              onGenerateGymSaaSCharge={store.generateGymSaaSCharge}
+              onMarkGymSaaSChargeStatus={store.markGymSaaSChargeStatus}
+              onDeleteGymSaaSCharge={store.deleteGymSaaSCharge}
             />
           )}
 
@@ -541,6 +546,7 @@ export default function App() {
               onGenerateNextStudentCharge={store.generateNextStudentCharge}
               onUpdateStudentMembershipSettings={store.updateStudentMembershipSettings}
               onPreviewStudent={handleEnterStudentPreview}
+              gymQuota={store.activeGymQuota}
             />
           )}
 

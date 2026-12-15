@@ -405,16 +405,42 @@ export interface GymClassSession {
 
 export type SaaSPlanTier = 'personal' | 'estudio' | 'academia_pro' | 'white_label';
 
+export interface SaaSBillingCharge {
+  id: string;
+  monthLabel: string; // e.g., 'Dezembro/2026'
+  amountBRL: number;
+  dueDateISO: string;
+  status: 'pendente' | 'pago' | 'atrasado';
+  paidAtISO?: string;
+  createdAtISO: string;
+}
+
 export interface GymTenant {
   id: string;
   name: string;
   city?: string;
   ownerUsername: string;
+  ownerPhone?: string;
   planTier: SaaSPlanTier;
   monthlyPriceBRL: number;
   maxStudents: number;
+  maxTrainers?: number;
+  billingDay?: number;
   status: 'ativa' | 'trial' | 'standby' | 'suspensa';
+  charges?: SaaSBillingCharge[];
   createdAtISO: string;
+}
+
+export interface GymQuotaInfo {
+  gymId: string;
+  gymName: string;
+  status: GymTenant['status'];
+  maxStudents: number;
+  currentStudents: number;
+  studentLimitReached: boolean;
+  maxTrainers: number;
+  currentTrainers: number;
+  trainerLimitReached: boolean;
 }
 
 export interface OwnerAccount {
@@ -454,6 +480,7 @@ export interface SaaSConfig {
   multiGymEnabled: boolean; // false = Stand-by (single gym mode)
   activeGymId: string;
   gyms: GymTenant[];
+  devPixConfig?: PixConfig;
   owners?: OwnerAccount[];
   auditLogs?: AuditLogEntry[];
   devCredentials?: {

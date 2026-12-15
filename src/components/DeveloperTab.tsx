@@ -22,6 +22,8 @@ import {
   ExternalLink,
   Megaphone,
   ShieldCheck,
+  QrCode,
+  Sliders,
 } from 'lucide-react';
 import {
   AppThemeConfig,
@@ -29,6 +31,8 @@ import {
   CustomAnatomyModels,
   GymTenant,
   OwnerAccount,
+  PixConfig,
+  SaaSBillingCharge,
   SaaSConfig,
   SaaSPlanTier,
   Student,
@@ -42,6 +46,7 @@ import { LoginStudioPanel } from './LoginStudioPanel';
 import { AuditLogPanel } from './AuditLogPanel';
 import { AddressWithCepField } from './AddressWithCepField';
 import { DevOwnersManager } from './DevOwnersManager';
+import { SaaSGymBillingModal } from './SaaSGymBillingModal';
 import { formatCPF, isCompleteCPF, findBySameCPF } from '../utils/cpf';
 import {
   evaluate603010Contrast,
@@ -104,8 +109,37 @@ interface DeveloperTabProps {
   saasConfig: SaaSConfig;
   onToggleMultiGym: (enabled: boolean) => void;
   onAddGymTenant: (tenant: Omit<GymTenant, 'id' | 'createdAtISO'>) => void;
+  onUpdateGymTenant: (
+    gymId: string,
+    patch: Partial<
+      Pick<
+        GymTenant,
+        | 'name'
+        | 'city'
+        | 'ownerUsername'
+        | 'ownerPhone'
+        | 'planTier'
+        | 'monthlyPriceBRL'
+        | 'maxStudents'
+        | 'maxTrainers'
+        | 'billingDay'
+        | 'status'
+      >
+    >
+  ) => void;
   onUpdateGymTenantStatus: (gymId: string, status: GymTenant['status']) => void;
   onDeleteGymTenant: (gymId: string) => void;
+  onUpdateDevPixConfig: (patch: Partial<PixConfig>) => void;
+  onGenerateGymSaaSCharge: (
+    gymId: string,
+    custom?: { amountBRL?: number; monthLabel?: string; dueDateISO?: string }
+  ) => SaaSBillingCharge | null;
+  onMarkGymSaaSChargeStatus: (
+    gymId: string,
+    chargeId: string,
+    status: SaaSBillingCharge['status']
+  ) => void;
+  onDeleteGymSaaSCharge: (gymId: string, chargeId: string) => void;
 }
 
 type DevSection = 'users' | 'visual' | 'login' | 'anatomy' | 'saas' | 'audit';
@@ -243,8 +277,13 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   saasConfig,
   onToggleMultiGym,
   onAddGymTenant,
+  onUpdateGymTenant,
   onUpdateGymTenantStatus,
   onDeleteGymTenant,
+  onUpdateDevPixConfig,
+  onGenerateGymSaaSCharge,
+  onMarkGymSaaSChargeStatus,
+  onDeleteGymSaaSCharge,
 }) => {
   const [section, setSection] = useState<DevSection>('users');
 
@@ -298,6 +337,17 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
   const [simInfra, setSimInfra] = useState<'vps' | 'supabase_pro'>('supabase_pro');
   const [copiedPitch, setCopiedPitch] = useState(false);
   const [copiedGymId, setCopiedGymId] = useState<string | null>(null);
+  const [activeSaaSGymModal, setActiveSaaSGymModal] = useState<{
+    gymId: string;
+    tab: 'config' | 'billing';
+  } | null>(null);
+  const [devPixSaved, setDevPixSaved] = useState(false);
+
+  const devPixConfig: PixConfig = saasConfig.devPixConfig || {
+    pixKey: '',
+    merchantName: 'CROSSTRAINING SAAS',
+    merchantCity: 'SAO PAULO',
+  };
 
   const handleCopyGymLink = (gymId: string) => {
     const tenantId = gymId === 'default' ? 'gym-default' : gymId;
@@ -1611,6 +1661,7 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                 {saasConfig.gyms.map((g) => {
                   const tenantId = g.id === 'default' ? 'gym-default' : g.id;
                   const shareUrl = buildGymShareUrl(tenantId);
+                  const latestCharge = g.charges?.[0];
                   return (
                     <div
                       key={g.id}
@@ -1618,10 +1669,29 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-white truncate">{g.name}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-black text-white truncate">{g.name}</p>
+                            {latestCharge && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase ${
+                                  latestCharge.status === 'pago'
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : latestCharge.status === 'atrasado'
+                                    ? 'bg-red-500/20 text-red-300'
+                                    : 'bg-amber-500/20 text-amber-300'
+                                }`}
+                              >
+                                {latestCharge.monthLabel}: {latestCharge.status}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[10px] text-neutral-400 truncate">
-                            {formatBRL(g.monthlyPriceBRL)}/mês • até {g.maxStudents} alunos • login:{' '}
-                            <span className="font-mono text-orange-400">{g.ownerUsername}</span>
+                            {formatBRL(g.monthlyPriceBRL)}/mês • até {g.maxStudents} alunos •{' '}
+                            {g.maxTrainers ?? 15} treinadores • venc. dia {g.billingDay ?? 10}
+                          </p>
+                          <p className="text-[10px] text-neutral-500 truncate">
+                            Login gestor: <span className="font-mono text-orange-400">{g.ownerUsername}</span>
+                            {g.ownerPhone ? ` • WhatsApp: ${g.ownerPhone}` : ''}
                           </p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -1648,6 +1718,26 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                             </button>
                           )}
                         </div>
+                      </div>
+
+                      {/* Plan / Limits + Pix Billing actions */}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setActiveSaaSGymModal({ gymId: g.id, tab: 'config' })}
+                          className="py-1.5 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[10px] font-black text-white flex items-center justify-center gap-1.5"
+                        >
+                          <Sliders className="w-3 h-3 text-orange-400" />
+                          Plano & Limites
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveSaaSGymModal({ gymId: g.id, tab: 'billing' })}
+                          className="py-1.5 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-[10px] font-black text-emerald-300 flex items-center justify-center gap-1.5"
+                        >
+                          <QrCode className="w-3 h-3" />
+                          Cobrar Academia
+                        </button>
                       </div>
 
                       <div className="flex items-center gap-1.5 pt-1 border-t border-neutral-900">
@@ -1685,6 +1775,61 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Developer Pix Config (Recebimento SaaS) */}
+            <div className="p-4 rounded-3xl bg-neutral-950 border border-neutral-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <QrCode className="w-4 h-4" />
+                    Minha Chave Pix (Recebimento SaaS)
+                  </h3>
+                  <p className="text-[10px] text-neutral-400 mt-0.5">
+                    Usada para gerar o QR Code Pix e cobranças no WhatsApp das academias clientes.
+                  </p>
+                </div>
+                {devPixSaved && (
+                  <span className="text-[10px] font-black text-emerald-400 flex items-center gap-1 shrink-0">
+                    <Check className="w-3 h-3" /> Salvo
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={devPixConfig.pixKey}
+                  onChange={(e) => {
+                    onUpdateDevPixConfig({ pixKey: e.target.value });
+                    setDevPixSaved(true);
+                    setTimeout(() => setDevPixSaved(false), 1600);
+                  }}
+                  placeholder="Chave Pix (CPF, CNPJ, E-mail ou Aleatória)"
+                  className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+                />
+                <input
+                  type="text"
+                  value={devPixConfig.merchantName}
+                  onChange={(e) => {
+                    onUpdateDevPixConfig({ merchantName: e.target.value });
+                    setDevPixSaved(true);
+                    setTimeout(() => setDevPixSaved(false), 1600);
+                  }}
+                  placeholder="Nome do Recebedor"
+                  className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+                />
+                <input
+                  type="text"
+                  value={devPixConfig.merchantCity}
+                  onChange={(e) => {
+                    onUpdateDevPixConfig({ merchantCity: e.target.value });
+                    setDevPixSaved(true);
+                    setTimeout(() => setDevPixSaved(false), 1600);
+                  }}
+                  placeholder="Cidade"
+                  className="px-3 py-2 rounded-xl bg-black border border-neutral-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+                />
               </div>
             </div>
 
@@ -1879,6 +2024,27 @@ export const DeveloperTab: React.FC<DeveloperTabProps> = ({
           onClose={() => setEditingTrainer(null)}
         />
       )}
+
+      {activeSaaSGymModal &&
+        (() => {
+          const gymObj = saasConfig.gyms.find((g) => g.id === activeSaaSGymModal.gymId);
+          if (!gymObj) return null;
+          const isCurrentGym = gymObj.id === 'default';
+          return (
+            <SaaSGymBillingModal
+              gym={gymObj}
+              initialTab={activeSaaSGymModal.tab}
+              devPixConfig={devPixConfig}
+              currentStudentsCount={isCurrentGym ? students.length : undefined}
+              currentTrainersCount={isCurrentGym ? trainers.length : undefined}
+              onClose={() => setActiveSaaSGymModal(null)}
+              onUpdateGym={onUpdateGymTenant}
+              onGenerateCharge={onGenerateGymSaaSCharge}
+              onMarkChargeStatus={onMarkGymSaaSChargeStatus}
+              onDeleteCharge={onDeleteGymSaaSCharge}
+            />
+          );
+        })()}
     </div>
   );
 };
